@@ -25,6 +25,7 @@ import {
   _nextTick,
   cloneDeep,
   ensureCustomDictCopy,
+  isDictIdMatch,
   msToMinute,
   resourceWrap,
   total,
@@ -114,10 +115,10 @@ async function init() {
   let dictId = route.params.id
   if (dictId) {
     //先在自己的词典列表里面找，如果没有再在资源列表里面找
-    dict = store.article.bookList.find(v => v.id == dictId)
+    dict = store.article.bookList.find(v => isDictIdMatch(v, dictId))
     let r = await fetch(resourceWrap(DICT_LIST.ARTICLE.ALL))
     let book_list = await r.json()
-    if (!dict) dict = book_list.find(v => v.id === dictId) as Dict
+    if (!dict) dict = book_list.find(v => isDictIdMatch(v, dictId)) as Dict
     if (dict && dict.id) {
       //如果是不是自定义词典，就请求数据
       if (!dict.custom) dict = await _getDictDataByUrl(dict, DictType.article)
@@ -140,6 +141,7 @@ async function init() {
 const initAudio = () => {
   _nextTick(() => {
     if (import.meta.server) return
+    if (!audioRef) return
     audioRef.volume = settingStore.articleSoundVolume / 100
     audioRef.playbackRate = settingStore.articleSoundSpeed
   })
