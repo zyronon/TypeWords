@@ -555,8 +555,8 @@ useSeoMeta({
   font-style: italic;
   font-weight: 700;
   font-display: swap;
-  src: url(https://fonts.gstatic.com/l/font?kit=XoHg2Y_-T6Oo88RDZSQPp2sshj3I9QTcqzw&skey=509bbab0bec2784f&v=v18)
-    format('woff2');
+  /* 本地字体，避免依赖 Google Fonts CDN（跨域/网络受限环境下会加载失败） */
+  src: url('/fonts/Garamond-Italic-Bold.woff2') format('woff2');
 }
 
 /* Hero 标题艺术字体 */
