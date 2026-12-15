@@ -24,6 +24,12 @@
   <b>学习英语，一次敲击，一点进步；记忆不再盲目，学习更高效，开源单词与文章练习工具</b>
 </p>
 
+
+## AD
+
+60元，GPT Plus成品号，质保30天，已接码，Codex免验证，可用6.3Astra新模型: <https://www.16688.com.cn/shop/S278597>
+
+
 ## 项目介绍
 
 <https://www.bilibili.com/video/BV1QwYv6eEAS>

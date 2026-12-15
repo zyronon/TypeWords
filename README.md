@@ -19,9 +19,15 @@
   <a href="/docs/README.zh-CN.md">简体中文</a> 
 </p>
 
+
 <p align="center">
   <b>Learn English, one keystroke at a time; smarter memorization, more efficient learning - an open-source word and article practice tool</b>
 </p>
+
+## AD
+
+60元，GPT Plus成品号，质保30天，已接码，Codex免验证，可用6.3Astra新模型: <https://www.16688.com.cn/shop/S278597>
+
 
 ## Project Introduction
 
