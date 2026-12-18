@@ -334,6 +334,8 @@
 	"source_language": "원문 언어",
 	"target_language": "번역문 언어",
 	"english": "영어",
+	"spanish": "스페인어",
+	"catalan": "카탈루냐어",
 	"german": "독일어",
 	"japanese": "일본어",
 	"code": "코드",

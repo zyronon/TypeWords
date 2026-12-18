@@ -38,7 +38,6 @@ onMounted(() => {
   const load = () => {
     ttsVoiceList.value = speechSynthesis
       .getVoices()
-      .filter(v => v.lang.startsWith('en'))
       .sort((a, b) => (b.localService ? 0 : 1) - (a.localService ? 0 : 1))
     ttsSelectKey.value++
   }
@@ -69,11 +68,17 @@ const exampleText = 'How are you? I am fine, thank you. And you?'
 function previewTtsVoice(voiceName: string) {
   if (typeof speechSynthesis === 'undefined') return
   speechSynthesis.cancel()
-  const msg = new SpeechSynthesisUtterance(exampleText)
-  msg.lang = 'en-US'
+  const voice = ttsVoiceList.value.find(v => v.name === voiceName)
+  const langPrefix = voice?.lang.toLowerCase().split('-')[0] ?? 'en'
+  const previewText = langPrefix === 'es'
+    ? '¿Cómo estás? Estoy bien, gracias.'
+    : langPrefix === 'ca'
+      ? 'Com estàs? Estic bé, gràcies.'
+      : exampleText
+  const msg = new SpeechSynthesisUtterance(previewText)
+  msg.lang = voice?.lang ?? 'en-US'
   msg.volume = settingStore.sentenceSoundVolume / 100
   msg.rate = settingStore.sentenceSoundSpeed
-  const voice = ttsVoiceList.value.find(v => v.name === voiceName)
   if (voice) msg.voice = voice
   speechSynthesis.speak(msg)
 }

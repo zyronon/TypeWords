@@ -117,9 +117,11 @@ onMounted(() => {
       <FormItem :label="$t('description')">
         <Textarea v-model="dictForm.description" autosize></Textarea>
       </FormItem>
-      <FormItem :label="$t('source_language')" v-if="false">
+      <FormItem :label="$t('source_language')">
         <Select v-model="dictForm.language" :placeholder="$t('please_select')">
           <Option :label="$t('english')" value="en" />
+          <Option :label="$t('spanish')" value="es" />
+          <Option :label="$t('catalan')" value="ca" />
           <Option :label="$t('german')" value="de" />
           <Option :label="$t('japanese')" value="ja" />
           <Option :label="$t('code')" value="code" />

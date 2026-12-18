@@ -4,6 +4,8 @@ import { ref } from 'vue'
 
 import { ENV, PronunciationApi, SoundFileOptions } from '../config/env'
 import { Toast } from '@/base'
+import { useBaseStore } from '../stores/base'
+import type { LanguageType } from '../types'
 
 /**
  * 获取当前浏览器的 OS+浏览器 组合 key，用于 ttsVoiceMap 的索引
@@ -178,6 +180,7 @@ export function cancelWordPracticeAudio() {
 
 export function usePlayWordAudio() {
   const settingStore = useSettingStore()
+  const baseStore = useBaseStore()
 
   onMounted(() => {
     // @ts-ignore SSR guard
@@ -185,7 +188,13 @@ export function usePlayWordAudio() {
     getCachedWordAudio()
   })
 
-  function playAudio(word: string, handle: boolean = true, onEnd?: () => void, onPlay?: () => void) {
+  function playAudio(
+    word: string,
+    handle: boolean = true,
+    onEnd?: () => void,
+    onPlay?: () => void,
+    language?: LanguageType
+  ) {
     const wordAudio = getCachedWordAudio()
     if (!word || !wordAudio) return
     cancelWordPracticeAudio()
@@ -208,14 +217,28 @@ export function usePlayWordAudio() {
         activeWordPlayCountMap.set(key, 0)
       }, 5000)
     }
+
+    const onended = () => {
+      if (generation !== wordPlaybackGeneration) return
+      onEnd?.()
+    }
+
     // console.log('playAudio-handle', handle, playbackRate)
+    const dictLanguage = language ?? baseStore.sdict.language
+    if (dictLanguage !== 'en' && dictLanguage !== 'code') {
+      const ttsPlay = useTTsPlayAudio()
+      ttsPlay(word, {
+        rate: playbackRate,
+        volume: settingStore.wordSoundVolume / 100,
+        lang: getTtsLang(dictLanguage),
+        onStart: onPlay,
+        onEnd: onended,
+      })
+      return
+    }
     let url = `${PronunciationApi}${word}&type=2`
     if (settingStore.soundType === 'uk') {
       url = `${PronunciationApi}${word}&type=1`
-    }
-    let onended = () => {
-      if (generation !== wordPlaybackGeneration) return
-      onEnd?.()
     }
     wordAudio.onended = onended
     wordAudio.onplay = () => onPlay?.()
@@ -249,11 +272,23 @@ export interface TTsPlayOptions {
   volume?: number
   pitch?: number
   lang?: string
+  onStart?: () => void
   onEnd?: () => void
+}
+
+export function getTtsLang(language?: string): string {
+  switch (language) {
+    case 'es': return 'es-ES'
+    case 'ca': return 'ca-ES'
+    case 'ja': return 'ja-JP'
+    case 'de': return 'de-DE'
+    default: return 'en-US'
+  }
 }
 
 export function useTTsPlayAudio() {
   const settingStore = useSettingStore()
+  const baseStore = useBaseStore()
 
   function play(text: string, options: TTsPlayOptions = {}) {
     if (!text || typeof speechSynthesis === 'undefined') return
@@ -263,7 +298,9 @@ export function useTTsPlayAudio() {
     msg.rate = options.rate ?? settingStore.wordSoundSpeed
     msg.volume = options.volume ?? settingStore.wordSoundVolume / 100
     msg.pitch = options.pitch ?? 1
-    msg.lang = options.lang ?? 'en-US'
+    const dictLanguage = options.lang ? undefined : baseStore.sdict.language
+    msg.lang = options.lang ?? getTtsLang(dictLanguage)
+    msg.onstart = () => options.onStart?.()
     msg.onend = () => options.onEnd?.()
     msg.onerror = () => options.onEnd?.()
     getVoicesAsync().then((voices: any[]) => {
@@ -273,16 +310,22 @@ export function useTTsPlayAudio() {
       const savedVoiceName = settingStore?.ttsVoiceMap?.find(v => v.key === browserKey)?.voice
       if (savedVoiceName) {
         const savedVoice = voices.find(v => v.name === savedVoiceName)
-        if (savedVoice) {
+        if (savedVoice && savedVoice.lang.toLowerCase().startsWith(msg.lang.toLowerCase().split('-')[0])) {
           msg.voice = savedVoice
           speechSynthesis.speak(msg)
           return
         }
       }
-      // 回退：优先找 Emma / US，否则取第一个英文声色
-      let voiceList = voices.filter(v => v.lang === 'en-US')
-      if (voiceList && voiceList.length) {
-        msg.voice = voiceList.find(v => v.name.includes('US') || v.name.includes('Emma')) ?? voiceList[0]
+      const langPrefix = msg.lang.split('-')[0].toLowerCase()
+      let voiceList = voices.filter(v => v.lang.toLowerCase().startsWith(langPrefix))
+      if (!voiceList.length && langPrefix === 'en') {
+        voiceList = voices.filter(v => v.lang.toLowerCase().startsWith('en'))
+      }
+      if (voiceList.length) {
+        const preferred = langPrefix === 'en'
+          ? voiceList.find(v => v.name.includes('US') || v.name.includes('Emma'))
+          : voiceList.find(v => v.localService) ?? voiceList[0]
+        msg.voice = preferred ?? voiceList[0]
       }
       speechSynthesis.speak(msg)
     })

@@ -38,7 +38,7 @@ export type Word = {
   }[]
 }
 export type TranslateLanguageType = 'en' | 'zh-CN' | 'ja' | 'de' | 'common' | ''
-export type LanguageType = 'en' | 'ja' | 'de' | 'code'
+export type LanguageType = 'en' | 'es' | 'ca' | 'ja' | 'de' | 'code'
 
 export interface ArticleWord extends Word {
   nextSpace: boolean
