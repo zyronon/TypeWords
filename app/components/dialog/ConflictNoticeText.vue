@@ -21,7 +21,7 @@ withDefaults(
         <div>
           <div class="text">
             {{ $t('check_plugins_installed') }}
-            <span class="text-xl font-bold text-red-500">{{ $t('conflict_plugin_names') }}</span>
+            <span class="conflict-emphasis">{{ $t('conflict_plugin_names') }}</span>
             {{ $t('plugins_intercept_keyboard') }}<span class="font-bold text-red">{{ $t('cause_no_response') }}</span
             >{{ $t('follow_steps_to_resolve') }}
           </div>
@@ -93,6 +93,11 @@ withDefaults(
   a,
   .color-link {
     color: var(--green);
+  }
+
+  .conflict-emphasis {
+    color: var(--red);
+    font-weight: 600;
   }
 }
 </style>

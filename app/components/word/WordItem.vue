@@ -115,7 +115,7 @@ function onRowKeydown(e: KeyboardEvent) {
       <slot name="prefix" :item="item"></slot>
       <div class="title-wrapper">
         <div class="item-title">
-          <span class="text-sm translate-y-0.5 text-gray-500" v-if="index != undefined">{{ index }}.</span>
+          <span class="default-item-index text-sm translate-y-0.5" v-if="index != undefined">{{ index }}.</span>
           <span class="word" :class="!showWord && 'word-shadow'">{{ item.word }}</span>
           <span class="phonetic text-gray" :class="!showWord && 'word-shadow'">{{ item.phonetic0 }}</span>
           <VolumeIcon class="volume" @click="playWordAudio(item.word)"></VolumeIcon>
@@ -340,5 +340,9 @@ function onRowKeydown(e: KeyboardEvent) {
     width: 40px;
     height: 40px;
   }
+}
+
+.default-item-index {
+  color: var(--ink-faint);
 }
 </style>

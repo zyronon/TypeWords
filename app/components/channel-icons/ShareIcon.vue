@@ -211,9 +211,9 @@ const sentence = $computed(() => {
           <!-- 个性化装扮 -->
           <div
             @click="changeBackground"
-            class="flex items-center justify-start gap-space color-black px-6 py-3 bg-gray-200 rounded-lg cp hover:bg-gray-300 transition-all duration-200"
+            class="share-action share-action--quiet"
           >
-            <IconMdiSparkles class="w-4 h-4 text-yellow-500" />
+            <IconMdiSparkles class="share-sparkle" />
             换个背景
           </div>
 
@@ -293,5 +293,11 @@ const sentence = $computed(() => {
       background: var(--paper-sunken);
     }
   }
+}
+
+.share-sparkle {
+  width: 16px;
+  height: 16px;
+  color: var(--amber);
 }
 </style>

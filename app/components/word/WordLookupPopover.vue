@@ -145,7 +145,7 @@ watch(
         <Close class="close-btn" :title="$t('close')" @click="closeWordLookup" />
 
         <template v-if="wordLookupState.loading">
-          <div class="text-sm color-gray py-2 pr-5">查询中...</div>
+          <div class="text-sm lookup-muted py-2 pr-5">查询中...</div>
         </template>
         <template v-else-if="wordLookupState.notFound">
           <div class="flex items-center gap-2 flex-wrap pr-5">
@@ -156,7 +156,7 @@ watch(
             </BaseIcon>
           </div>
           <div class="mt-1 mb-3 flex items-center gap-3 flex-wrap text-sm">
-            <span class="color-gray">暂未收录</span>
+            <span class="lookup-muted">暂未收录</span>
             <div role="tablist" aria-label="查词词典" class="dictionary-tabs ml-auto">
               <button
                 v-for="tab in dictionaryTabs"
@@ -194,10 +194,10 @@ watch(
         <template v-else-if="wordLookupState.data">
           <div class="flex items-center gap-1 flex-wrap pr-7">
             <span class="text-lg font-medium">{{ wordLookupState.data.word }}</span>
-            <span v-if="settingStore.soundType === 'uk' && wordLookupState.data.phonetic0" class="text-sm color-gray">
+            <span v-if="settingStore.soundType === 'uk' && wordLookupState.data.phonetic0" class="text-sm lookup-muted">
               /{{ wordLookupState.data.phonetic0 }}/
             </span>
-            <span v-if="settingStore.soundType === 'us' && wordLookupState.data.phonetic1" class="text-sm color-gray">
+            <span v-if="settingStore.soundType === 'us' && wordLookupState.data.phonetic1" class="text-sm lookup-muted">
               /{{ wordLookupState.data.phonetic1 }}/
             </span>
             <VolumeIcon :cb="() => playWordAudio(wordLookupState.data!.word)" />
@@ -237,7 +237,7 @@ watch(
   font-family: var(--font-ui);
   pointer-events: auto;
 
-  .color-gray {
+  .lookup-muted {
     color: var(--ink-faint);
   }
 
@@ -282,7 +282,7 @@ watch(
   &[aria-selected='true'] {
     background: var(--paper-raised);
     color: var(--ink);
-    box-shadow: 0 1px 2px rgba(42, 36, 29, 0.08);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent);
   }
 
   &:focus-visible {
@@ -297,7 +297,7 @@ watch(
   height: min(32rem, calc(100dvh - 10rem));
   border: 1px solid var(--hairline-soft);
   border-radius: var(--radius-md);
-  background: #fff;
+  background: var(--paper-raised);
 }
 
 .close-btn {

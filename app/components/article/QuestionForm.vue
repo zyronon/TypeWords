@@ -6,7 +6,7 @@
         <button v-if="!started" class="qf-action" @click="startExam">
           {{ $t('start') }}
         </button>
-        <span v-if="started" class="text-red-600 font-semibold font-family">
+        <span v-if="started" class="qf-countdown">
           {{ $t('countdown') }}：{{ timeLeft }} {{ $t('seconds') }}
         </span>
       </div>
@@ -126,5 +126,11 @@ const submitAll = () => {
 .qf-hint {
   color: var(--ink-faint);
   font-size: 12.5px;
+}
+
+.qf-countdown {
+  color: var(--red);
+  font-family: var(--font-ui);
+  font-weight: 600;
 }
 </style>

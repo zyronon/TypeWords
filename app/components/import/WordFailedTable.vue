@@ -130,89 +130,143 @@ function onEditKeydown(e: KeyboardEvent, row: FailedWordRow, value: string) {
 </template>
 
 <style scoped lang="scss">
+.failed-table {
+  color: var(--ink);
+}
+
 .failed-table-tip {
-  color: var(--color-font-2);
-  font-size: 0.88rem;
-  line-height: 1.6;
-  margin: 0 0 0.75rem;
+  margin: 0 0 12px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.65;
 }
 
 .failed-table-toolbar {
-  align-items: center;
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  gap: 10px;
+  margin-bottom: 12px;
 }
 
 .failed-table-count {
-  color: var(--color-font-3);
-  font-size: 0.85rem;
   margin-left: auto;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .failed-table-head,
 .failed-table-row {
-  align-items: center;
   display: grid;
-  gap: 0.5rem;
-  grid-template-columns: 2rem 1fr 2.5rem;
+  grid-template-columns: 32px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 8px;
 }
 
 .failed-table-head {
-  border-bottom: 1px solid var(--color-input-border);
-  color: var(--color-font-3);
-  font-size: 0.82rem;
-  font-weight: 700;
-  padding-bottom: 0.5rem;
+  padding: 8px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--paper);
+  color: var(--ink-faint);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
 }
 
 .failed-table-body {
   list-style: none;
+  box-sizing: border-box;
   margin: 0;
   max-height: 16rem;
   overflow: auto;
-  padding: 0;
+  padding: 0 10px;
+  border: 1px solid var(--hairline);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  background: var(--paper-raised);
+  scrollbar-width: thin;
 }
 
 .failed-table-row {
-  border-bottom: 1px solid var(--color-input-border);
-  padding: 0.55rem 0;
+  min-height: 46px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hairline-soft);
 
   &:last-child {
     border-bottom: none;
   }
+
+  &:hover {
+    background: color-mix(in srgb, var(--paper-sunken) 45%, transparent);
+  }
 }
 
 .word-text {
-  background: none;
-  border: none;
-  color: var(--color-font-1);
-  cursor: pointer;
-  font-size: 0.95rem;
-  padding: 0.35rem 0;
-  text-align: left;
   width: 100%;
+  padding: 5px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
 
   &:hover {
-    color: var(--color-select-bg);
+    color: var(--green);
     text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 
 .delete-btn {
-  align-items: center;
-  background: none;
-  border: none;
-  color: var(--color-font-3);
-  cursor: pointer;
   display: inline-flex;
-  font-size: 1.1rem;
+  align-items: center;
   justify-content: center;
-  padding: 0.25rem;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    color: #dc2626;
+    background: var(--red-wash);
+    color: var(--red);
+  }
+}
+
+@media (max-width: 720px) {
+  .failed-table-toolbar :deep(.base-button) {
+    min-height: 44px;
+  }
+
+  .failed-table-row {
+    min-height: 50px;
+  }
+
+  .delete-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-text,
+  .delete-btn {
+    transition-duration: 0.01ms;
   }
 }
 </style>

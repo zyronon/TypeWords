@@ -386,7 +386,7 @@ function minusStartTime(val: Sentence) {
       </div>
       <div class="flex justify-between">
         <span
-          >{{ $t('content') }}：<span class="text-sm color-gray">{{ $t('one_sentence_per_line') }}</span></span
+          >{{ $t('content') }}：<span class="text-sm edit-muted">{{ $t('one_sentence_per_line') }}</span></span
         >
         <Tooltip :title="$t('name_config_tip')">
           <div @click="showNameDialog = true" class="center gap-1 cp">
@@ -411,13 +411,13 @@ function minusStartTime(val: Sentence) {
               <ol class="py-0 pl-5 my-0 text-base color-main">
                 <li>{{ $t('copy_and_split') }}</li>
                 <li>
-                  {{ $t('click') }} <span class="color-red font-bold">{{ $t('split_sentence') }}</span>
-                  {{ $t('auto_split') }}<span class="color-red font-bold"> {{ $t('or') }}</span>
+                  {{ $t('click') }} <span class="edit-emphasis">{{ $t('split_sentence') }}</span>
+                  {{ $t('auto_split') }}<span class="edit-emphasis"> {{ $t('or') }}</span>
                   {{ $t('manual_split') }}
                 </li>
                 <li>{{ $t('split_rule') }}</li>
                 <li>
-                  {{ $t('after_edit_click') }} <span class="color-red font-bold">{{ $t('apply') }}</span>
+                  {{ $t('after_edit_click') }} <span class="edit-emphasis">{{ $t('apply') }}</span>
                   {{ $t('sync_to_result') }}
                 </li>
               </ol>
@@ -440,7 +440,7 @@ function minusStartTime(val: Sentence) {
         />
       </div>
       <div class="">
-        {{ $t('content') }}：<span class="text-sm color-gray">{{ $t('one_sentence_per_line') }}</span>
+        {{ $t('content') }}：<span class="text-sm edit-muted">{{ $t('one_sentence_per_line') }}</span>
       </div>
       <Textarea
         v-model="editArticle.textTranslate"
@@ -466,19 +466,19 @@ function minusStartTime(val: Sentence) {
             <template #reference>
               <div>
                 <div class="mb-2">{{ $t('usage_guide') }}</div>
-                <ol class="py-0 pl-5 my-0 text-base color-black/60">
+                <ol class="py-0 pl-5 my-0 text-base edit-muted">
                   <li>
-                    {{ $t('copy_translation_or_click') }} <span class="color-red font-bold">{{ $t('translate') }}</span>
+                    {{ $t('copy_translation_or_click') }} <span class="edit-emphasis">{{ $t('translate') }}</span>
                   </li>
                   <li>
-                    {{ $t('click') }} <span class="color-red font-bold">{{ $t('split_sentence') }}</span>
-                    {{ $t('auto_split') }}<span class="color-red font-bold"> {{ $t('or') }}</span>
+                    {{ $t('click') }} <span class="edit-emphasis">{{ $t('split_sentence') }}</span>
+                    {{ $t('auto_split') }}<span class="edit-emphasis"> {{ $t('or') }}</span>
                     {{ $t('manual_split') }}
                   </li>
                   <li>{{ $t('split_rule') }}</li>
                   <li>
                     {{ $t('after_edit_click') }}
-                    <span class="color-red font-bold">{{ $t('apply') }}</span> {{ $t('sync_to_result') }}
+                    <span class="edit-emphasis">{{ $t('apply') }}</span> {{ $t('sync_to_result') }}
                   </li>
                 </ol>
               </div>
@@ -500,7 +500,7 @@ function minusStartTime(val: Sentence) {
         <div class="flex-1 overflow-auto flex flex-col">
           <div class="flex justify-between bg-black/10 py-2 rounded-lt-md rounded-rt-md">
             <div class="center flex-[7]">
-              {{ $t('content') }}( <span class="text-sm color-gray-500">{{ $t('editable_auto_sync') }}</span
+              {{ $t('content') }}( <span class="text-sm edit-muted">{{ $t('editable_auto_sync') }}</span
               >)
             </div>
             <div>|</div>
@@ -915,5 +915,14 @@ function minusStartTime(val: Sentence) {
       }
     }
   }
+}
+
+.edit-emphasis {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.edit-muted {
+  color: var(--ink-faint);
 }
 </style>

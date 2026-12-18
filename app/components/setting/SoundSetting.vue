@@ -152,7 +152,7 @@ function previewTtsVoice(voiceName: string) {
       </Select>
     </SettingItem>
     <div>{{ $t('tts_voice_preview_sentence') }}{{ exampleText }}</div>
-    <div v-if="!currentTtsVoice" class="text-sm text-orange-500 mt-1 mb-2">
+    <div v-if="!currentTtsVoice" class="tts-warning mt-1 mb-2">
       {{ $t('tts_no_voice_warning') }}
     </div>
 
@@ -208,5 +208,11 @@ function previewTtsVoice(voiceName: string) {
 .line {
   border-bottom: 1px solid var(--hairline-soft);
   margin: 0.8rem 0;
+}
+
+.tts-warning {
+  color: var(--amber);
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 </style>
