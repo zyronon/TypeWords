@@ -105,7 +105,6 @@
 	"select_dict_to_start": "Selecciona un diccionario para empezar a aprender",
 	"select_dict": "Seleccionar diccionario",
 	"change_progress": "Cambiar progreso",
-	"estimated_completion": "Fecha estimada de finalización",
 	"current_progress": "Progreso actual",
 	"learned": "Aprendido",
 	"completed_review_stage": "Aprendizaje completado: entrando a la fase de repaso general",

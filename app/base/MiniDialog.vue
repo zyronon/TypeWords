@@ -49,8 +49,16 @@ watch(
 }
 
 .mini-modal {
-  background: var(--color-card-bg);
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  color: var(--ink);
   padding: var(--space) 1rem;
-  @apply z-9 absolute left-1/2 transform -translate-x-1/2 shadow-lg rounded-xl w-50;
+  z-index: 9;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+  width: 12.5rem;
 }
 </style>

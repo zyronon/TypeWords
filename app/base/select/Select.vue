@@ -152,16 +152,24 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="select" ref="selectRef">
-    <div class="select__wrapper" :class="{ disabled: disabled, active: isOpen }" @click="toggleDropdown">
-      <div class="select__label" :class="{ 'is-placeholder': !selectedOption }">
+    <button
+      type="button"
+      class="select__wrapper"
+      :class="{ disabled: disabled, active: isOpen }"
+      :disabled="disabled"
+      :aria-expanded="isOpen"
+      aria-haspopup="listbox"
+      @click="toggleDropdown"
+    >
+      <span class="select__label" :class="{ 'is-placeholder': !selectedOption }">
         {{ displayValue }}
-      </div>
-      <IconFluentChevronLeft20Filled class="select__arrow" :class="{ 'is-reverse': isOpen }" width="16" />
-    </div>
+      </span>
+      <IconFluentChevronLeft20Filled class="select__arrow" :class="{ 'is-reverse': isOpen }" width="16" aria-hidden="true" />
+    </button>
 
     <teleport to="body">
       <transition :name="isReverse ? 'zoom-in-bottom' : 'zoom-in-top'" :key="isReverse ? 'bottom' : 'top'">
-        <div class="select__dropdown" v-if="isOpen" ref="dropdownRef" :style="dropdownStyle">
+        <div class="select__dropdown" v-if="isOpen" ref="dropdownRef" :style="dropdownStyle" role="listbox">
           <slot></slot>
         </div>
       </transition>
@@ -174,23 +182,35 @@ onBeforeUnmount(() => {
   @apply relative w-full;
 
   &__wrapper {
-    @apply flex items-center justify-between rounded-md cursor-pointer transition-all duration-300;
-    height: 2rem;
-    padding: 0 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 38px;
+    padding: 0 10px;
     border: 1px solid var(--color-input-border);
+    border-radius: 6px;
+    background: var(--color-input-bg);
+    color: var(--ink);
+    font-size: 13.5px;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.18s ease,
+      box-shadow 0.18s ease;
 
     &:not(.disabled):hover {
-      border-color: #3c89e8;
+      border-color: var(--ink-faint);
     }
 
     &.active {
-      border-color: #1668dc !important;
-      box-shadow: 0 0 2px 1px #166ce4;
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px var(--focus-ring);
     }
 
     &.disabled {
-      background: var(--color-fourth);
-      opacity: 0.5;
+      background: var(--paper-sunken);
+      opacity: 0.55;
       cursor: not-allowed;
     }
   }
@@ -202,14 +222,15 @@ onBeforeUnmount(() => {
     white-space: nowrap;
 
     &.is-placeholder {
-      color: #999;
+      color: var(--ink-faint);
     }
   }
 
   &__arrow {
-    color: #999;
+    color: var(--ink-faint);
     transform: rotate(-90deg);
-    transition: transform 0.3s;
+    transition: transform 0.18s ease;
+    flex-shrink: 0;
 
     &.is-reverse {
       transform: rotate(90deg);
@@ -218,10 +239,13 @@ onBeforeUnmount(() => {
 }
 
 .select__dropdown {
-  max-height: 200px;
+  max-height: 220px;
   overflow-y: auto;
-  background-color: var(--color-card-bg);
-  @apply shadow-xl rounded-lg border border-gray-300 border-solid;
+  padding: 6px;
+  background-color: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
 }
 
 /* 往下展开的动画 */

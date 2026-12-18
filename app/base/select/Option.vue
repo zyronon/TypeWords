@@ -45,20 +45,24 @@ watch(() => props.value, () => {}, { immediate: true });
 
 <style scoped lang="scss">
 .option {
-  @apply flex items-center px-2 py-1 cursor-pointer transition-all duration-300;
+  @apply flex items-center px-2 py-2 cursor-pointer transition-colors duration-150;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: 13px;
 
   &:hover {
-    background-color: var(--color-fourth);
+    background-color: var(--paper-sunken);
   }
 
   &.is-selected {
-    color: var(--color-select-bg);
-    font-weight: bold;
-    background-color: var(--color-fifth);
+    color: var(--green);
+    font-weight: 600;
+    background-color: var(--green-wash);
   }
 
   &.is-disabled {
-    color: #c0c4cc;
+    color: var(--ink-faint);
+    opacity: 0.5;
     cursor: not-allowed;
   }
 

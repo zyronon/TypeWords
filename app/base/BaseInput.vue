@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { ref, useAttrs, watch, computed, onUnmounted } from 'vue'
-import Close from './icon/Close.vue'
+import { ref, useAttrs, watch, computed } from 'vue'
 import { useDisableEventListener } from '@/core/hooks/event'
 
 const props = defineProps({
@@ -38,11 +37,15 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue', 'input', 'change', 'focus', 'blur', 'validation', 'enter', 'search'])
+defineOptions({ inheritAttrs: false })
 const attrs = useAttrs()
+const inputAttrs = computed(() => {
+  const { class: _class, style: _style, ...rest } = attrs
+  return rest
+})
 
 const inputValue = ref(props.modelValue)
 let focus = $ref(false)
-let inputEl = $ref<HTMLDivElement>()
 const passwordVisible = ref(false)
 
 useDisableEventListener(() => focus)
@@ -114,25 +117,26 @@ const vFocus = {
 <template>
   <div
     class="base-input"
-    ref="inputEl"
-    :class="{ 'is-disabled': disabled, error: props.error, focus, [`base-input--${size}`]: true }"
+    :class="[attrs.class, { 'is-disabled': disabled, error: props.error, focus, [`base-input--${size}`]: true }]"
+    :style="attrs.style"
   >
     <slot name="subfix"></slot>
     <!-- PreIcon slot -->
     <div v-if="$slots.preIcon" class="pre-icon">
       <slot name="preIcon"></slot>
     </div>
-    <IconFluentLockClosed20Regular class="pre-icon" v-if="type === 'password'" />
-    <IconFluentMail20Regular class="pre-icon" v-if="type === 'email'" />
-    <IconFluentPhone20Regular class="pre-icon" v-if="type === 'tel'" />
-    <IconFluentNumberSymbol20Regular class="pre-icon" v-if="type === 'code'" />
+    <IconFluentLockClosed20Regular class="pre-icon" v-if="type === 'password'" aria-hidden="true" />
+    <IconFluentMail20Regular class="pre-icon" v-if="type === 'email'" aria-hidden="true" />
+    <IconFluentPhone20Regular class="pre-icon" v-if="type === 'tel'" aria-hidden="true" />
+    <IconFluentNumberSymbol20Regular class="pre-icon" v-if="type === 'code'" aria-hidden="true" />
 
     <input
-      v-bind="attrs"
+      v-bind="inputAttrs"
       :type="inputType"
       :placeholder="placeholder"
       :disabled="disabled"
       :value="inputValue"
+      :aria-invalid="props.error || undefined"
       @input="onInput"
       @change="onChange"
       @focus="onFocus"
@@ -143,24 +147,38 @@ const vFocus = {
       :maxlength="maxLength"
     />
     <slot name="prefix"></slot>
-    <Close v-if="clearable && inputValue && !disabled" @click="clearInput" />
-    <IconFluentSearch20Regular
+    <button
+      v-if="clearable && inputValue && !disabled"
+      type="button"
+      class="input-icon-btn clear-btn"
+      :aria-label="$t('close')"
+      @click="clearInput"
+    >
+      <IconFluentDismissCircle16Regular aria-hidden="true" />
+    </button>
+    <button
       v-if="searchable && !disabled"
-      class="search-toggle"
+      type="button"
+      class="input-icon-btn search-toggle"
       :class="{ 'is-loading': searchLoading }"
-      title="搜索"
+      :aria-label="$t('search')"
+      :title="$t('search')"
       @click="onSearch"
-    />
+    >
+      <IconFluentSearch20Regular aria-hidden="true" />
+    </button>
     <!-- Password visibility toggle -->
-    <div
+    <button
       v-if="type === 'password' && !disabled"
-      class="password-toggle"
+      type="button"
+      class="input-icon-btn password-toggle"
       @click="togglePasswordVisibility"
+      :aria-label="passwordVisible ? '隐藏密码' : '显示密码'"
       :title="passwordVisible ? '隐藏密码' : '显示密码'"
     >
-      <IconFluentEye16Regular v-if="!passwordVisible" />
-      <IconFluentEyeOff16Regular v-else />
-    </div>
+      <IconFluentEye16Regular v-if="!passwordVisible" aria-hidden="true" />
+      <IconFluentEyeOff16Regular v-else aria-hidden="true" />
+    </button>
   </div>
 </template>
 
@@ -170,104 +188,125 @@ const vFocus = {
   display: inline-flex;
   box-sizing: border-box;
   width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
   border: 1px solid var(--color-input-border);
   border-radius: 6px;
-  overflow: hidden;
-  padding: 0.2rem 0.3rem;
-  transition: all 0.3s;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    opacity 0.18s ease;
   align-items: center;
+  gap: 6px;
   background: var(--color-input-bg);
+  color: var(--color-input-color);
 
   ::placeholder {
-    font-size: 0.9rem;
-    color: darkgray;
+    font-size: 13px;
+    color: var(--ink-faint);
+    opacity: 1;
   }
 
-  // normal size (default)
   &--normal {
-    padding: 0.2rem 0.3rem;
+    min-height: 38px;
 
     .inner {
-      height: 1.5rem;
-      font-size: 1rem;
+      height: 36px;
+      font-size: 14px;
     }
   }
 
-  // large size
   &--large {
-    padding: 0.4rem 0.6rem;
-    border-radius: 0.5rem;
+    min-height: 44px;
+    padding: 0 12px;
 
     .inner {
-      height: 2rem;
-      font-size: 1.125rem;
+      height: 42px;
+      font-size: 16px;
     }
   }
 
   &.is-disabled {
-    opacity: 0.6;
-  }
-
-  &.error {
-    border-color: #f56c6c;
-    background: rgba(245, 108, 108, 0.07);
-  }
-
-  &.focus {
-    border: 1px solid var(--color-select-bg);
-  }
-
-  &:disabled {
-    background-color: #f5f5f5;
+    opacity: 0.55;
+    background: var(--paper-sunken);
     cursor: not-allowed;
-  }
 
-  // PreIcon styling
-  &.has-preicon {
     .inner {
-      padding-left: 2rem;
+      cursor: not-allowed;
     }
   }
 
+  &.error {
+    border-color: var(--red);
+    background: var(--red-wash);
+  }
+
+  &.focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+
+  &.error.focus {
+    border-color: var(--red);
+    box-shadow: 0 0 0 3px var(--red-wash);
+  }
+
   .pre-icon {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--color-input-color);
-    opacity: 0.6;
-    z-index: 1;
-    pointer-events: none;
-    margin-right: 0.2rem;
+    flex-shrink: 0;
+    color: var(--ink-faint);
+
+    :deep(svg) {
+      width: 16px;
+      height: 16px;
+    }
   }
 
   .inner {
     flex: 1;
-    font-size: 1rem;
+    min-width: 0;
+    font-family: var(--font-ui);
     outline: none;
     border: none;
     box-sizing: border-box;
-    transition: all 0.3s;
-    height: 1.5rem;
-    color: var(--color-input-color);
+    transition: color 0.18s ease;
+    color: var(--ink);
     background: transparent;
     width: 100%;
+
+    &:focus-visible {
+      outline: none;
+    }
   }
 
-  .password-toggle,
-  .search-toggle {
-    display: flex;
+  .input-icon-btn {
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin-left: 4px;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-faint);
     cursor: pointer;
-    color: var(--color-input-color);
-    opacity: 0.6;
-    transition: opacity 0.2s;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
 
     &:hover {
-      opacity: 1;
+      color: var(--ink);
+      background: var(--paper-sunken);
+    }
+
+    :deep(svg) {
+      width: 16px;
+      height: 16px;
     }
 
     &.is-loading {

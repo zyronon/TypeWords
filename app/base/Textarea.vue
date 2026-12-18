@@ -1,5 +1,5 @@
 <template>
-  <div class="inline-flex w-full relative" :class="[disabled && 'disabled']">
+  <div class="textarea-wrap" :class="{ disabled }">
     <textarea
       ref="textareaRef"
       v-model="innerValue"
@@ -9,20 +9,20 @@
       :disabled="disabled"
       :style="textareaStyle"
       v-focus="autofocus"
-      class="w-full px-3 py-2 border border-gray-300 rounded-md outline-none resize-none transition-colors duration-200 box-border"
+      class="textarea-inner"
       @input="handleInput"
       @focus="onFocus"
       @blur="onBlur"
     />
     <!-- 字数统计 -->
-    <span v-if="showWordLimit && maxlength" class="absolute bottom-1 right-2 text-xs text-gray-400 select-none">
+    <span v-if="showWordLimit && maxlength" class="textarea-limit">
       {{ innerValue.length }} / {{ maxlength }}
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed, nextTick, onUnmounted } from 'vue'
+import { ref, watch, computed, nextTick } from 'vue'
 import { useDisableEventListener } from '@/core/hooks/event'
 
 const props = defineProps<{
@@ -115,23 +115,62 @@ const vFocus = {
   },
 }
 </script>
+
 <style scoped lang="scss">
-.disabled {
-  opacity: 0.5;
-  textarea {
-    cursor: not-allowed !important;
+.textarea-wrap {
+  position: relative;
+  display: inline-flex;
+  width: 100%;
+
+  &.disabled {
+    opacity: 0.55;
+
+    textarea {
+      cursor: not-allowed;
+    }
   }
 }
 
-textarea {
-  font-family: var(--font-family);
-  color: var(--color-input-color);
-  background: var(--color-input-bg);
-  @apply text-base;
+.textarea-inner {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--color-textarea-bg);
+  border: 1px solid var(--color-input-border);
+  border-radius: 6px;
+  outline: none;
+  resize: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+
+  &::placeholder {
+    color: var(--ink-faint);
+    opacity: 1;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: var(--ink-faint);
+  }
 
   &:focus {
-    outline: none;
-    border: 1px solid var(--color-select-bg);
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px var(--focus-ring);
   }
+}
+
+.textarea-limit {
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-faint);
+  user-select: none;
+  pointer-events: none;
 }
 </style>

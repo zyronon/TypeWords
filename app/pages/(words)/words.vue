@@ -4,19 +4,15 @@ import { useRouter } from 'vue-router'
 import {
   BaseButton,
   BaseIcon,
-  BasePage,
   Calendar,
   DeleteIcon,
   Dialog,
-  OptionButton,
   PopConfirm,
-  Progress,
   Switch,
   Toast,
   Tooltip,
 } from '@/base'
 import {
-  _getAccomplishDate,
   _getDictDataByUrl,
   _nextTick,
   debounce,
@@ -29,15 +25,15 @@ import {
   total,
   useNav,
 } from '@/core/utils'
+import BasePage from '@/base/BasePage.vue'
 import type { DictResource, Statistics } from '@/core/types/types.ts'
-import { onMounted, onUnmounted, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import Book from '@/components/Book.vue'
 import { getDefaultDict } from '@/core/types/func.ts'
 import PracticeSettingDialog from '@/components/word/PracticeSettingDialog.vue'
 import ChangeLastPracticeIndexDialog from '@/components/word/ChangeLastPracticeIndexDialog.vue'
 import { useSettingStore } from '@/core/stores/setting.ts'
-import { useFetch } from '@vueuse/core'
 import {
   APP_NAME,
   DICT_LIST,
@@ -61,6 +57,7 @@ import {
 import dayjs from 'dayjs'
 import { getActiveCustomFlowId, getUserFlow } from '@/core/composables/practice-words/practice-flow-runtime.ts'
 import { createStudyTask } from '@/core/composables/practice-words/study-task.ts'
+import { useI18n } from 'vue-i18n'
 
 const store = useBaseStore()
 const settingStore = useSettingStore()
@@ -69,9 +66,25 @@ const dataSync = useDataSyncPersistence()
 const router = useRouter()
 const { nav } = useNav()
 const runtimeStore = useRuntimeStore()
+const { t, locale } = useI18n()
 let loading = $ref(true)
 let isSaveData = $ref(false)
 let unsupportedCacheVersion = false
+
+const localeTag = computed(() => {
+  const map: Record<string, string> = { zh: 'zh-CN', tw: 'zh-TW' }
+  return map[locale.value] || locale.value || 'en-US'
+})
+const numberFormatter = computed(() => {
+  try {
+    return new Intl.NumberFormat(localeTag.value)
+  } catch {
+    return new Intl.NumberFormat('en-US')
+  }
+})
+function formatNumber(value: number) {
+  return numberFormatter.value.format(Number(value) || 0)
+}
 
 async function loadPracticeCache() {
   try {
@@ -317,6 +330,7 @@ let showPracticeSettingDialog = $ref(false)
 let showShufflePracticeSettingDialog = $ref(false)
 let showChangeLastPracticeIndexDialog = $ref(false)
 let showPracticeWordListDialog = $ref(false)
+let showCalendarDialog = $ref(false)
 
 type StudyDayRow = Statistics & { dictName: string }
 
@@ -367,20 +381,22 @@ const calendarHighlightDates = $computed(() => {
 /** 已落库统计总毫秒（全 bookList） */
 const persistedTotalMs = $computed(() => total(allWordStatistics, 'spend'))
 
-const totalSpend = $computed(() => {
-  const sum = persistedTotalMs + cacheSpendMs
-  if (!sum) return 0
-  return msToHourMinute(sum)
+const todayPersistedMs = computed(() => {
+  const rows = allWordStatistics.filter(v => dayjs(v.startDate).isSame(dayjs(), 'day'))
+  return total(rows, 'spend')
 })
 
-const todayTotalSpend = $computed(() => {
-  const todayPersistedMs = total(
-    allWordStatistics.filter(v => dayjs(v.startDate).isSame(dayjs(), 'day')),
-    'spend'
-  )
-  const sum = todayPersistedMs + todayCacheMs
-  if (!sum) return 0
-  return msToHourMinute(sum)
+const todaySpendMs = computed(() => todayPersistedMs.value + todayCacheMs)
+const totalSpendMs = computed(() => persistedTotalMs + cacheSpendMs)
+
+const totalSpend = computed(() => {
+  if (!totalSpendMs.value) return '0'
+  return msToHourMinute(totalSpendMs.value)
+})
+
+const todayTotalSpend = computed(() => {
+  if (!todaySpendMs.value) return '0'
+  return msToHourMinute(todaySpendMs.value)
 })
 
 const totalDay = $computed(() => {
@@ -392,9 +408,126 @@ const totalDay = $computed(() => {
   return set.size
 })
 
-const studyDayDialogTitle = $computed(() =>
-  selectedStudyDateKey ? `${dayjs(selectedStudyDateKey).format('YYYY年M月D日')} 学习记录` : ''
+const todayStat = computed(() => {
+  const minutes = Math.floor(todaySpendMs.value / 60000)
+  const value = minutes > 0 ? formatNumber(minutes) : todaySpendMs.value > 0 ? '<1' : '0'
+  return { value, unit: t('minutes'), label: t('today_study'), a11y: `${t('today_study')}: ${todayTotalSpend.value}` }
+})
+
+const daysStat = computed(() => ({
+  value: formatNumber(totalDay),
+  unit: t('unit_days'),
+  label: t('study_days'),
+  a11y: `${t('total_study_days')}: ${totalDay} ${t('unit_days')}`,
+}))
+
+const totalStat = computed(() => {
+  const totalMinutes = Math.floor(totalSpendMs.value / 60000)
+  if (totalMinutes >= 60) {
+    return {
+      value: formatNumber(Math.floor(totalMinutes / 60)),
+      unit: t('unit_hours'),
+      label: t('total_invested'),
+      a11y: `${t('total_invested')}: ${totalSpend.value}`,
+    }
+  }
+  return {
+    value: formatNumber(totalMinutes),
+    unit: t('minutes'),
+    label: t('total_invested'),
+    a11y: `${t('total_invested')}: ${totalSpend.value}`,
+  }
+})
+
+const weekDays = computed(() => {
+  const daySpendMap = new Map<string, number>()
+  for (const stat of allWordStatistics) {
+    const key = dayjs(stat.startDate).format('YYYY-MM-DD')
+    daySpendMap.set(key, (daySpendMap.get(key) ?? 0) + (Number(stat.spend) || 0))
+  }
+  for (const [key, ms] of cacheDaySpendMap.entries()) {
+    daySpendMap.set(key, (daySpendMap.get(key) ?? 0) + ms)
+  }
+
+  const today = dayjs()
+  const rawDays: Array<{ key: string; date: Date; spendMs: number }> = []
+  for (let i = 6; i >= 0; i--) {
+    const date = today.subtract(i, 'day')
+    const key = date.format('YYYY-MM-DD')
+    rawDays.push({ key, date: date.toDate(), spendMs: daySpendMap.get(key) ?? 0 })
+  }
+  const maxSpend = Math.max(...rawDays.map(day => day.spendMs), 1)
+
+  let narrowFormatter: Intl.DateTimeFormat
+  let shortFormatter: Intl.DateTimeFormat
+  try {
+    narrowFormatter = new Intl.DateTimeFormat(localeTag.value, { weekday: 'narrow' })
+    shortFormatter = new Intl.DateTimeFormat(localeTag.value, { weekday: 'short' })
+  } catch {
+    narrowFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'narrow' })
+    shortFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'short' })
+  }
+
+  return rawDays.map(day => {
+    const minutes = Math.floor(day.spendMs / 60000)
+    const hasStudy = day.spendMs > 0
+    const height = hasStudy ? Math.max(14, Math.round((day.spendMs / maxSpend) * 100)) : 8
+    const label = narrowFormatter.format(day.date)
+    const fullLabel = shortFormatter.format(day.date)
+    return {
+      key: day.key,
+      isToday: day.key === todayDateKey,
+      hasStudy,
+      height,
+      label,
+      title: `${fullLabel} · ${minutes > 0 ? `${minutes} ${t('minutes')}` : todayTotalSpend.value && day.key === todayDateKey ? todayTotalSpend.value : `0 ${t('minutes')}`}`,
+    }
+  })
+})
+
+const progress = computed(() => {
+  if (!store.sdict.id) return 0
+  const value = store.sdict.complete ? 100 : store.currentStudyProgress
+  return Math.min(100, Math.max(0, Number(value) || 0))
+})
+
+const totalLength = computed(() => Number(store.sdict.length || store.sdict.words?.length || 0))
+
+const learnedCount = computed(() => {
+  if (!store.sdict.id) return 0
+  if (store.sdict.complete) return totalLength.value
+  return Math.min(Math.max(0, Number(store.sdict.lastLearnIndex) || 0), totalLength.value)
+})
+
+const progressTextLeft = $computed(() => {
+  if (store.sdict.complete) return '已学完，进入总复习阶段'
+  return '当前进度：已学' + store.currentStudyProgress + '%'
+})
+
+const freePracticeText = computed(() =>
+  settingStore.wordPracticeMode === WordPracticeMode.Free && isSaveData ? t('continue_free_practice') : t('free_practice')
 )
+
+const studyDayDialogTitle = computed(() => {
+  if (!selectedStudyDateKey) return ''
+  try {
+    const label = new Intl.DateTimeFormat(localeTag.value, {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(dayjs(selectedStudyDateKey).toDate())
+    return `${label} · ${t('study_record')}`
+  } catch {
+    return `${selectedStudyDateKey} · ${t('study_record')}`
+  }
+})
+
+function sessionRoleLabel(role?: StudyDayRow['sessionRole']) {
+  if (role === 'start') return t('study_started')
+  if (role === 'middle') return t('study_in_progress')
+  if (role === 'end') return t('study_ended')
+  return ''
+}
 
 function isStudyDayKeyToday(dateKey: string) {
   return dateKey === dayjs().format('YYYY-MM-DD')
@@ -437,7 +570,7 @@ function onSelectCalendarDate(dateKey: string) {
       sessionRole,
     })
   }
-  if (!rows.length) return Toast.info('无学习记录')
+  if (!rows.length) return Toast.info(t('no_study_records'))
   studyDayRecords = rows
   showStudyDayDialog = true
 }
@@ -477,9 +610,16 @@ function toggleSelect(item) {
   }
 }
 
-const progressTextLeft = $computed(() => {
-  if (store.sdict.complete) return '已学完，进入总复习阶段'
-  return '当前进度：已学' + store.currentStudyProgress + '%'
+function toggleManageDict() {
+  isManageDict = !isManageDict
+  selectIds = []
+}
+
+const shelfBooks = computed(() => {
+  const entries = store.word.bookList.map((item, index) => ({ item, index }))
+  const currentId = store.sdict.id
+  if (!currentId) return entries
+  return entries.sort((a, b) => Number(b.item.id === currentId) - Number(a.item.id === currentId))
 })
 
 function check(cb: Function) {
@@ -534,328 +674,473 @@ async function saveLastPracticeIndex(e) {
   Toast.success('修改成功')
 }
 
-const { data: recommendDictList, isFetching } = useFetch(resourceWrap(DICT_LIST.WORD.RECOMMENDED)).json()
+const practiceModeLabelKeys: Partial<Record<WordPracticeMode, string>> = {
+  [WordPracticeMode.System]: 'smart_learning',
+  [WordPracticeMode.Review]: 'review',
+  [WordPracticeMode.Shuffle]: 'random_review',
+  [WordPracticeMode.ReviewWordsTest]: 'word_test',
+  [WordPracticeMode.ShuffleWordsTest]: 'random_words_test',
+  [WordPracticeMode.Custom]: 'custom',
+}
 
-const systemPracticeText = $computed(() => {
-  if (settingStore.wordPracticeMode === WordPracticeMode.Free) {
-    return '开始学习'
-  } else if (settingStore.wordPracticeMode === WordPracticeMode.Custom) {
-    return isSaveData ? '继续自定义练习' : '开始自定义练习'
-  } else {
-    return isSaveData
-      ? '继续' + WordPracticeModeNameMap[settingStore.wordPracticeMode]
-      : '开始' + WordPracticeModeNameMap[settingStore.wordPracticeMode]
+const systemPracticeText = computed(() => {
+  const mode = settingStore.wordPracticeMode
+  const prefix = isSaveData ? t('continue_prefix') : t('start_prefix')
+  if (mode === WordPracticeMode.Free) {
+    return t('start_prefix') + t('smart_learning')
   }
+  const labelKey = practiceModeLabelKeys[mode]
+  if (labelKey) {
+    return prefix + t(labelKey)
+  }
+  return prefix + (WordPracticeModeNameMap[mode] || '')
 })
+
+const modeMenuOpen = ref(false)
+const modeMenuRef = ref<HTMLElement | null>(null)
+const modeTriggerRef = ref<HTMLButtonElement | null>(null)
+
+const modeOptions = computed(() => {
+  const current = settingStore.wordPracticeMode
+  const testDisabled = (Number(store.sdict.lastLearnIndex) || 0) < 10 && !store.sdict.complete
+  const options: Array<{ mode: WordPracticeMode; label: string; disabled: boolean }> = []
+  if (current !== WordPracticeMode.System && current !== WordPracticeMode.Free) {
+    options.push({ mode: WordPracticeMode.System, label: t('smart_learning'), disabled: false })
+  }
+  if (current !== WordPracticeMode.Review) {
+    options.push({
+      mode: WordPracticeMode.Review,
+      label: t('review'),
+      disabled: !practiceData?.taskWords?.review?.length,
+    })
+  }
+  if (current !== WordPracticeMode.Shuffle) {
+    options.push({ mode: WordPracticeMode.Shuffle, label: t('random_review'), disabled: testDisabled })
+  }
+  if (current !== WordPracticeMode.ReviewWordsTest) {
+    options.push({ mode: WordPracticeMode.ReviewWordsTest, label: t('word_test'), disabled: testDisabled })
+  }
+  if (current !== WordPracticeMode.ShuffleWordsTest) {
+    options.push({
+      mode: WordPracticeMode.ShuffleWordsTest,
+      label: t('random_words_test'),
+      disabled: testDisabled,
+    })
+  }
+  return options
+})
+
+function getModeItems(): HTMLButtonElement[] {
+  return Array.from(modeMenuRef.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [])
+}
+
+function focusModeItem(index = 0) {
+  const items = getModeItems()
+  if (!items.length) return
+  const target = index < 0 ? items[items.length - 1] : items[Math.min(index, items.length - 1)]
+  target?.focus({ preventScroll: true })
+}
+
+function closeModeMenu(restoreFocus = false) {
+  if (!modeMenuOpen.value) return
+  modeMenuOpen.value = false
+  if (restoreFocus) {
+    nextTick(() => modeTriggerRef.value?.focus({ preventScroll: true }))
+  }
+}
+
+function openModeMenu(e?: MouseEvent) {
+  if (!store.sdict.id) return
+  modeMenuOpen.value = true
+  const fromKeyboard = e ? e.detail === 0 : false
+  nextTick(() => {
+    if (fromKeyboard) focusModeItem(0)
+  })
+}
+
+function toggleModeMenu(e?: MouseEvent) {
+  if (modeMenuOpen.value) {
+    closeModeMenu(false)
+  } else {
+    openModeMenu(e)
+  }
+}
+
+function onModeTriggerKeydown(e: KeyboardEvent) {
+  if (!store.sdict.id) return
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    modeMenuOpen.value = true
+    nextTick(() => focusModeItem(e.key === 'ArrowUp' ? -1 : 0))
+  } else if (e.key === 'Escape') {
+    closeModeMenu(false)
+  }
+}
+
+function onModeMenuKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    closeModeMenu(true)
+    return
+  }
+  if (e.key === 'Tab') {
+    closeModeMenu(false)
+    return
+  }
+  const items = getModeItems()
+  if (!items.length) return
+  const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement)
+  let nextIndex = currentIndex
+  if (e.key === 'ArrowDown') nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % items.length
+  else if (e.key === 'ArrowUp') nextIndex = currentIndex <= 0 ? items.length - 1 : currentIndex - 1
+  else if (e.key === 'Home') nextIndex = 0
+  else if (e.key === 'End') nextIndex = items.length - 1
+  else return
+  e.preventDefault()
+  items[nextIndex]?.focus({ preventScroll: true })
+}
+
+function selectMode(mode: WordPracticeMode) {
+  closeModeMenu(false)
+  startPractice(mode, true)
+}
+
+function onDocumentClick(e: MouseEvent) {
+  if (!modeMenuOpen.value) return
+  const target = e.target as Node | null
+  if (target && (modeMenuRef.value?.contains(target) || modeTriggerRef.value?.contains(target))) return
+  closeModeMenu(false)
+}
 
 let isOldHost = $ref(false)
 onMounted(() => {
   isOldHost = window.location.host === Old_Host
+  document.addEventListener('click', onDocumentClick)
 })
 
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onvisibilitychange)
+  document.removeEventListener('click', onDocumentClick)
 })
 </script>
 
 <template>
-  <BasePage>
-    <div class="my-100 text-4xl font-bold text-red" v-if="isOldHost">
-      已启用新域名
-      <a class="mr-4" :href="`${Origin}/words?from_old_site=1`">{{ Origin }}</a
-      >当前 2study.top 域名将在 7 月 3 号停止使用
-    </div>
+  <BasePage flush>
+    <div class="words-page">
+      <div v-if="isOldHost" class="old-host-notice" role="status">
+        <span class="old-host-notice__text">
+          已启用新域名
+          <a class="old-host-notice__link" :href="`${Origin}/words?from_old_site=1`">{{ Origin }}</a>
+          当前 2study.top 域名将在 7 月 3 号停止使用
+        </span>
+      </div>
 
-    <div class="card flex flex-col md:flex-row gap-4">
-      <div class="flex-1 flex flex-col justify-between">
-        <div class="flex gap-3">
-          <div class="p-1 center rounded-full bg-white">
-            <IconFluentBookNumber20Filled class="text-xl color-link" />
+      <div v-if="loading" class="words-skeleton" aria-busy="true" aria-live="polite">
+        <span class="sr-only">{{ $t('loading') }}</span>
+        <div class="skeleton-desk">
+          <div class="skeleton-current">
+            <div class="skeleton-line skeleton-line--eyebrow"></div>
+            <div class="skeleton-line skeleton-line--title"></div>
+            <div class="skeleton-line skeleton-line--meta"></div>
+            <div class="skeleton-line skeleton-line--metric"></div>
+            <div class="skeleton-line skeleton-line--track"></div>
           </div>
-          <div @click="goDictDetail(store.sdict)" class="text-2xl font-bold cursor-pointer">
-            {{ store.sdict.name || $t('no_dict_selected') }}
+          <div class="skeleton-sheet">
+            <div class="skeleton-line skeleton-line--eyebrow"></div>
+            <div class="skeleton-line skeleton-line--numbers"></div>
+            <div class="skeleton-line skeleton-line--button"></div>
+            <div class="skeleton-line skeleton-line--alt"></div>
           </div>
         </div>
+        <div class="skeleton-ledger">
+          <div class="skeleton-line skeleton-line--stat"></div>
+          <div class="skeleton-line skeleton-line--bars"></div>
+        </div>
+        <div class="skeleton-shelf">
+          <div class="skeleton-line skeleton-line--eyebrow"></div>
+          <div class="skeleton-books">
+            <i v-for="n in 5" :key="n"></i>
+          </div>
+        </div>
+      </div>
 
-        <template v-if="store.sdict.id">
-          <div class="mt-4 space-y-2">
-            <div class="text-sm flex justify-between">
-              <span v-opacity="store.sdict.id && store.sdict.lastLearnIndex < store.sdict.length">
-                {{ $t('estimated_completion') }}：{{
-                  _getAccomplishDate(
-                    store.sdict.words.length - store.sdict.lastLearnIndex,
-                    store.sdict.perDayStudyNumber
-                  )
-                }}
+      <template v-else>
+        <section class="desk" :aria-label="$t('today_task')">
+          <div class="current" :class="{ 'is-empty': !store.sdict.id }">
+            <div class="eyebrow">
+              <span>{{ store.sdict.id ? $t('current_learning') : $t('start_learning') }}</span>
+              <span v-if="store.sdict.id && (store.sdict.category || store.sdict.custom)" class="cat">
+                {{ store.sdict.category || $t('custom') }}
               </span>
             </div>
-            <Progress size="large" :percentage="store.currentStudyProgress" :show-text="false"></Progress>
 
-            <div class="text-sm flex justify-between">
-              <span>{{ progressTextLeft }}</span>
-              <span> {{ store.sdict?.lastLearnIndex }} / {{ store.sdict.length }} 词</span>
-            </div>
-          </div>
-          <div class="flex items-center mt-4 gap-4">
-            <BaseButton type="info" size="small" @click="router.push('/dict-list')">
-              <div class="center gap-1">
-                <IconFluentArrowSwap20Regular />
-                <span>{{ $t('select_dict') }}</span>
+            <template v-if="store.sdict.id">
+              <h1 class="book-title">
+                <button type="button" class="book-title-btn" @click="goDictDetail(store.sdict)">
+                  {{ store.sdict.name }}
+                </button>
+              </h1>
+              <div class="book-foot">
+                <span class="book-count">
+                  {{ formatNumber(learnedCount) }} / {{ formatNumber(totalLength) }} {{ $t('word_unit') }}
+                </span>
+                <NuxtLink to="/dict-list" class="text-link">{{ $t('change_dict') }}</NuxtLink>
               </div>
-            </BaseButton>
-            <PopConfirm
-              :disabled="!isSaveData"
-              title="当前存在未完成的学习任务，修改会重新生成学习任务，是否继续？"
-              @confirm="check(() => (showChangeLastPracticeIndexDialog = true))"
-            >
-              <BaseButton type="info" size="small" v-if="store.sdict.id">
-                <div class="center gap-1">
-                  <IconFluentSlideTextTitleEdit20Regular />
-                  <span>{{ $t('change_progress') }}</span>
+              <div class="progress-wrap">
+                <div class="progress-line">
+                  <span class="percent" aria-hidden="true">{{ progress }}<sup>%</sup></span>
+                  <PopConfirm
+                    :disabled="!isSaveData"
+                    :title="$t('task_reset_confirm')"
+                    @confirm="check(() => (showChangeLastPracticeIndexDialog = true))"
+                  >
+                    <button type="button" class="text-link adjust">{{ $t('adjust_progress') }}</button>
+                  </PopConfirm>
                 </div>
-              </BaseButton>
-            </PopConfirm>
-          </div>
-        </template>
-
-        <div class="flex items-center gap-4 mt-2 flex-1" v-else>
-          <div class="title">{{ $t('select_dict_to_start') }}</div>
-          <BaseButton id="step1" type="primary" size="large" @click="router.push('/dict-list')">
-            <div class="center gap-1">
-              <IconFluentAdd16Regular />
-              <span>{{ $t('select_dict') }}</span>
-            </div>
-          </BaseButton>
-        </div>
-      </div>
-      <div class="flex-1 mt-4 md:mt-0" :class="!store.sdict.id && 'opacity-30 cursor-not-allowed'">
-        <div class="flex justify-between">
-          <div class="flex items-center gap-2">
-            <div class="p-2 center rounded-full bg-white">
-              <IconFluentStar20Filled class="text-lg color-amber" />
-            </div>
-            <div class="text-xl font-bold">
-              {{ isSaveData ? $t('last_task') : $t('today_task') }}
-            </div>
-            <span class="color-link cursor-pointer" v-if="store.sdict.id" @click="showPracticeWordListDialog = true">{{
-              $t('word_list')
-            }}</span>
-            <!--            <span class="color-link cursor-pointer ml-2" @click="nav('/practice-flow-editor', {})">流程编排</span>-->
-          </div>
-          <div class="flex gap-1 items-center" v-if="store.sdict.id">
-            {{ $t('daily_goal') }}
-            <div style="color: #ac6ed1" class="bg-third px-2 h-10 flex center text-2xl rounded">
-              {{ store.sdict.id ? store.sdict.perDayStudyNumber : 0 }}
-            </div>
-            {{ $t('words_count') }}
-            <PopConfirm
-              :disabled="!isSaveData"
-              title="当前存在未完成的学习任务，修改会重新生成学习任务，是否继续？"
-              @confirm="check(() => (showPracticeSettingDialog = true))"
-            >
-              <BaseButton type="info" size="small">{{ $t('change') }}</BaseButton>
-            </PopConfirm>
-          </div>
-        </div>
-        <div class="flex mt-4 justify-between">
-          <div class="stat">
-            <div class="num">{{ practiceData?.taskWords?.new?.length }}</div>
-            <div class="txt">{{ $t('new_words') }}</div>
-          </div>
-          <div class="stat">
-            <div class="num flex center">
-              {{ practiceData?.taskWords?.review?.length }}
-              <span class="text-base color-reverse-black" v-if="!practiceData?.taskWords?.review?.length"
-                >(暂无到期词)</span
-              >
-            </div>
-            <div class="txt flex center gap-1">
-              <span>{{ $t('review') }}</span>
-              <Tooltip>
-                <IconFluentQuestionCircle20Regular class="mt-.5" width="18" />
-                <template #reference>
-                  <div class="whitespace-pre-wrap">{{ reviewWordTip }}</div>
-                </template>
-              </Tooltip>
-            </div>
-            <div class="center gap-2 mt-1 text-sm" v-if="!isSaveData && dueReviewCount === 0">
-              <span>加入随机复习</span>
-              <Switch :model-value="settingStore.autoAddRandomReviewWhenNoDue" @change="toggleAutoAddRandomReview" />
-            </div>
-          </div>
-        </div>
-        <div class="flex items-end mt-4 gap-4 btn-no-margin">
-          <OptionButton
-            :class="settingStore.wordPracticeMode !== WordPracticeMode.Free ? 'flex-1 orange-btn' : 'primary-btn'"
-          >
-            <BaseButton
-              size="large"
-              :type="settingStore.wordPracticeMode !== WordPracticeMode.Free ? 'orange' : 'primary'"
-              :disabled="!store.sdict.id"
-              :loading="loading"
-              @click="systemPractice"
-            >
-              <div class="flex items-center gap-2">
-                <span class="line-height-[2]">{{ systemPracticeText }}</span>
-                <IconFluentArrowCircleRight16Regular class="text-xl" />
+                <div
+                  class="progress-track"
+                  role="progressbar"
+                  :aria-valuenow="progress"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  :aria-valuetext="progressTextLeft"
+                  :aria-label="store.sdict.name"
+                >
+                  <span class="progress-fill" :style="{ width: `${progress}%` }"></span>
+                </div>
               </div>
-            </BaseButton>
-            <template #options>
-              <BaseButton
-                class="w-full"
-                v-if="
-                  settingStore.wordPracticeMode !== WordPracticeMode.System &&
-                  settingStore.wordPracticeMode !== WordPracticeMode.Free
-                "
-                @click="startPractice(WordPracticeMode.System, true)"
-              >
-                {{ $t('smart_learning') }}
-              </BaseButton>
-
-              <BaseButton
-                class="w-full"
-                v-if="settingStore.wordPracticeMode !== WordPracticeMode.Review"
-                :disabled="!practiceData?.taskWords?.review?.length"
-                @click="startPractice(WordPracticeMode.Review, true)"
-              >
-                {{ $t('review') }}
-              </BaseButton>
-              <BaseButton
-                class="w-full"
-                v-if="settingStore.wordPracticeMode !== WordPracticeMode.Shuffle"
-                :disabled="store.sdict.lastLearnIndex < 10 && !store.sdict.complete"
-                @click="startPractice(WordPracticeMode.Shuffle, true)"
-              >
-                {{ $t('random_review') }}
-              </BaseButton>
-              <BaseButton
-                class="w-full"
-                v-if="settingStore.wordPracticeMode !== WordPracticeMode.ReviewWordsTest"
-                :disabled="store.sdict.lastLearnIndex < 10 && !store.sdict.complete"
-                @click="startPractice(WordPracticeMode.ReviewWordsTest, true)"
-              >
-                {{ $t('words') }}{{ $t('test') }}
-              </BaseButton>
-              <BaseButton
-                class="w-full"
-                v-if="settingStore.wordPracticeMode !== WordPracticeMode.ShuffleWordsTest"
-                :disabled="store.sdict.lastLearnIndex < 10 && !store.sdict.complete"
-                @click="startPractice(WordPracticeMode.ShuffleWordsTest, true)"
-              >
-                {{ $t('random_words_test') }}
-              </BaseButton>
             </template>
-          </OptionButton>
 
-          <BaseButton
-            :class="settingStore.wordPracticeMode === WordPracticeMode.Free ? 'flex-1' : ''"
-            :type="settingStore.wordPracticeMode === WordPracticeMode.Free ? 'orange' : 'primary'"
-            size="large"
-            :loading="loading"
-            @click="freePractice()"
+            <template v-else>
+              <h1 class="book-title book-title--empty">{{ $t('select_dict_title') }}</h1>
+              <div class="empty-action">
+                <BaseButton id="step1" type="primary" size="large" @click="router.push('/dict-list')">
+                  <IconFluentAdd16Regular class="btn-icon" aria-hidden="true" />
+                  <span>{{ $t('select_dict') }}</span>
+                </BaseButton>
+              </div>
+            </template>
+          </div>
+
+          <aside
+            class="today"
+            :class="{ 'is-disabled': !store.sdict.id }"
+            :aria-label="$t('today_task')"
+            :aria-disabled="!store.sdict.id || undefined"
           >
-            <div class="flex items-center gap-2">
-              <span class="line-height-[2]">
-                {{
-                  settingStore.wordPracticeMode === WordPracticeMode.Free && isSaveData
-                    ? $t('continue_free_practice')
-                    : $t('free_practice')
-                }}
+            <div class="note-head">
+              <span>{{ isSaveData ? $t('last_task') : $t('today_task') }}</span>
+              <span class="goal" v-if="store.sdict.id">
+                {{ $t('daily_goal') }} {{ store.sdict.perDayStudyNumber }} {{ $t('word_unit') }}
+                <PopConfirm
+                  :disabled="!isSaveData"
+                  :title="$t('task_reset_confirm')"
+                  @confirm="check(() => (showPracticeSettingDialog = true))"
+                >
+                  <button type="button" class="text-link text-link--small">{{ $t('modify') }}</button>
+                </PopConfirm>
               </span>
-              <IconStreamlineColorPenDrawFlat class="text-xl" />
             </div>
-          </BaseButton>
-        </div>
-      </div>
-    </div>
 
-    <div class="card flex flex-col md:flex-row gap-4 xl:gap-20 p-4 md:p-6">
-      <div class="flex-1 flex flex-col gap-3 min-w-0">
-        <div class="title">统计</div>
-        <div class="flex gap-3 items-center w-full">
-          <div class="stat2">
-            <div class="num">{{ todayTotalSpend }}</div>
-            <div class="txt">{{ $t('today_study_time') }}</div>
-          </div>
-          <div class="stat2">
-            <div class="num">{{ totalDay }}</div>
-            <div class="txt">{{ $t('total_study_days') }}</div>
-          </div>
-          <div class="stat2">
-            <div class="num">{{ totalSpend }}</div>
-            <div class="txt">{{ $t('total_study_time') }}</div>
-          </div>
-        </div>
-      </div>
-      <div class="shrink-0 flex items-center">
-        <Calendar
-          :highlighted-dates="calendarHighlightDates"
-          @select-date="onSelectCalendarDate"
-          :weekHeaderTitle="$t('this_week_record')"
-        >
-        </Calendar>
-      </div>
-    </div>
+            <div class="task-numbers">
+              <div class="task-num">
+                <span class="n">{{ practiceData?.taskWords?.new?.length ?? 0 }}</span>
+                <span class="u">{{ $t('new_words') }}</span>
+              </div>
+              <div class="task-sep" aria-hidden="true"></div>
+              <div class="task-num review">
+                <span class="n">{{ practiceData?.taskWords?.review?.length ?? 0 }}</span>
+                <span class="u">{{ $t('review') }}</span>
+                <Tooltip>
+                  <template #reference>
+                    <div class="review-tooltip">{{ reviewWordTip }}</div>
+                  </template>
+                  <button type="button" class="review-help" :aria-label="$t('review')">
+                    <IconFluentQuestionCircle20Regular width="14" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              </div>
+            </div>
 
-    <div class="card flex flex-col">
-      <div class="flex justify-between">
-        <div class="title">{{ $t('my_dictionaries') }}</div>
-        <div class="flex gap-4 items-center">
-          <PopConfirm title="确认删除所有选中词典？" @confirm="handleBatchDel" v-if="selectIds.length">
-            <BaseIcon class="del" :title="$t('delete')">
-              <DeleteIcon />
-            </BaseIcon>
-          </PopConfirm>
+            <div v-if="store.sdict.id && !isSaveData && dueReviewCount === 0" class="random-review-row">
+              <span>{{ $t('add_random_review') }}</span>
+              <Switch
+                :model-value="settingStore.autoAddRandomReviewWhenNoDue"
+                :width="34"
+                :aria-label="$t('add_random_review')"
+                @change="toggleAutoAddRandomReview"
+              />
+            </div>
 
-          <div
-            class="color-link cursor-pointer"
-            v-if="store.word.bookList.length > 3"
-            @click="
-              () => {
-                isManageDict = !isManageDict
-                selectIds = []
-              }
-            "
-          >
-            {{ isManageDict ? $t('cancel') : $t('manage_dict') }}
+            <div class="today-primary">
+              <BaseButton
+                type="primary"
+                size="large"
+                class="today-main"
+                :disabled="!store.sdict.id"
+                :loading="loading"
+                @click="systemPractice"
+              >
+                <span>{{ systemPracticeText }}</span>
+                <IconFluentArrowRight16Regular class="btn-icon" aria-hidden="true" />
+              </BaseButton>
+            </div>
+
+            <div class="today-alt">
+              <div class="today-alt-free">
+                <BaseButton type="info" size="small" :disabled="!store.sdict.id" @click="freePractice()">
+                  {{ freePracticeText }}
+                </BaseButton>
+              </div>
+              <div class="today-alt-tools">
+                <div class="mode-menu">
+                  <button
+                    ref="modeTriggerRef"
+                    type="button"
+                    class="quiet-action mode-trigger"
+                    :class="{ 'is-open': modeMenuOpen }"
+                    :disabled="!store.sdict.id"
+                    aria-haspopup="menu"
+                    :aria-expanded="modeMenuOpen"
+                    @click="toggleModeMenu"
+                    @keydown="onModeTriggerKeydown"
+                  >
+                    <span>{{ $t('mode_label') }}</span>
+                    <IconFluentChevronDown16Regular class="mode-chevron" width="14" aria-hidden="true" />
+                  </button>
+                  <Transition name="mode-pop">
+                    <div
+                      v-if="modeMenuOpen"
+                      ref="modeMenuRef"
+                      class="mode-popover"
+                      role="menu"
+                      :aria-label="$t('mode_label')"
+                      @keydown="onModeMenuKeydown"
+                    >
+                      <button
+                        v-for="option in modeOptions"
+                        :key="option.mode"
+                        type="button"
+                        role="menuitem"
+                        class="mode-option"
+                        :disabled="option.disabled"
+                        @click="selectMode(option.mode)"
+                      >
+                        <span>{{ option.label }}</span>
+                        <IconFluentArrowRight16Regular
+                          v-if="!option.disabled"
+                          class="mode-option__arrow"
+                          width="14"
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </div>
+                  </Transition>
+                </div>
+                <button
+                  type="button"
+                  class="quiet-action"
+                  :disabled="!store.sdict.id"
+                  @click="showPracticeWordListDialog = true"
+                >
+                  {{ $t('view_task_words') }}
+                </button>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <section class="ledger" :aria-label="$t('study_record')">
+          <div class="ledger-cell ledger-stats">
+            <div class="stats-row">
+              <div class="stat" :aria-label="todayStat.a11y">
+                <div class="value">{{ todayStat.value }}<small>{{ todayStat.unit }}</small></div>
+                <div class="label">{{ todayStat.label }}</div>
+              </div>
+              <div class="stat" :aria-label="daysStat.a11y">
+                <div class="value">{{ daysStat.value }}<small>{{ daysStat.unit }}</small></div>
+                <div class="label">{{ daysStat.label }}</div>
+              </div>
+              <div class="stat" :aria-label="totalStat.a11y">
+                <div class="value">{{ totalStat.value }}<small>{{ totalStat.unit }}</small></div>
+                <div class="label">{{ totalStat.label }}</div>
+              </div>
+            </div>
           </div>
-          <div class="color-link cursor-pointer" @click="nav('/dict', { isAdd: true })">
-            {{ $t('create_personal_dict') }}
+
+          <div class="ledger-cell ledger-week">
+            <div class="week-bars" role="img" :aria-label="$t('last_seven_days')">
+              <div
+                v-for="day in weekDays"
+                :key="day.key"
+                class="day"
+                :class="{ 'has-study': day.hasStudy, 'is-today': day.isToday }"
+                :title="day.title"
+              >
+                <span class="bar" :style="{ height: `${day.height}%` }"></span>
+                <span class="d">{{ day.label }}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="ledger-cal-trigger"
+              :aria-label="$t('calendar')"
+              :title="$t('calendar')"
+              @click="showCalendarDialog = true"
+            >
+              <IconFluentCalendar20Regular aria-hidden="true" />
+              <span>{{ $t('calendar') }}</span>
+            </button>
           </div>
-        </div>
-      </div>
-      <div class="flex gap-4 flex-wrap mt-4">
-        <Book
-          :is-add="false"
-          quantifier="词"
-          :item="item"
-          :checked="selectIds.includes(item.id)"
-          @check="() => toggleSelect(item)"
-          :show-checkbox="isManageDict && j >= 3"
-          v-for="(item, j) in store.word.bookList"
-          @click="goDictDetail(item)"
-        />
-        <Book :is-add="true" @click="router.push('/dict-list')" />
-      </div>
-    </div>
+        </section>
 
-    <div class="card flex flex-col overflow-hidden" v-loading="isFetching">
-      <div class="flex justify-between">
-        <div class="title">{{ $t('recommend') }}</div>
-        <div class="flex gap-4 items-center">
-          <div class="color-link cursor-pointer" @click="router.push('/dict-list')">{{ $t('more') }}</div>
-        </div>
-      </div>
+        <section class="shelf-section" aria-labelledby="shelf-title">
+          <div class="section-head">
+            <h2 id="shelf-title" class="section-title">{{ $t('my_dictionaries') }}</h2>
+            <div class="section-actions">
+              <template v-if="store.sdict.id && store.word.bookList.length > 3">
+                <span v-if="isManageDict && selectIds.length" class="selected-count">
+                  {{ selectIds.length }}
+                </span>
+                <PopConfirm
+                  v-if="selectIds.length"
+                  :title="$t('delete_selected_dicts')"
+                  @confirm="handleBatchDel"
+                >
+                  <BaseIcon class="shelf-delete" :title="$t('delete')">
+                    <DeleteIcon />
+                  </BaseIcon>
+                </PopConfirm>
+                <button type="button" class="section-action" @click="toggleManageDict">
+                  {{ isManageDict ? $t('cancel') : $t('manage_dict') }}
+                </button>
+              </template>
+              <button type="button" class="section-action" @click="nav('/dict', { isAdd: true })">
+                {{ $t('create_personal_dict') }}
+              </button>
+              <NuxtLink to="/dict-list" class="section-action">{{ $t('discover_more') }}</NuxtLink>
+            </div>
+          </div>
 
-      <div class="flex gap-4 flex-wrap mt-4 min-h-50">
-        <Book
-          :is-add="false"
-          quantifier="词"
-          :item="item as any"
-          v-for="(item, j) in recommendDictList"
-          @click="goDictDetail(item as any)"
-        />
-      </div>
+          <div class="shelf" :class="{ 'shelf--empty': !store.sdict.id }">
+            <template v-if="store.sdict.id">
+              <Book
+                v-for="entry in shelfBooks"
+                :key="entry.item.id || entry.index"
+                :is-add="false"
+                quantifier="词"
+                :item="entry.item"
+                :checked="selectIds.includes(entry.item.id)"
+                :show-checkbox="isManageDict && entry.index >= 3"
+                :selected="isManageDict && selectIds.includes(entry.item.id)"
+                @check="() => toggleSelect(entry.item)"
+                @click="goDictDetail(entry.item)"
+              />
+            </template>
+            <Book :is-add="true" :add-label="$t('new_dict')" @click="router.push('/dict-list')" />
+          </div>
+        </section>
+      </template>
     </div>
   </BasePage>
 
@@ -875,32 +1160,39 @@ onUnmounted(() => {
     :wordPracticeMode="editingWordPracticeMode"
   />
 
-  <Dialog v-model="showStudyDayDialog" :title="studyDayDialogTitle" :footer="false" :padding="true">
+  <Dialog v-model="showCalendarDialog" :title="$t('study_record')" :footer="false" padding>
+    <div class="calendar-dialog">
+      <Calendar
+        :highlighted-dates="calendarHighlightDates"
+        @select-date="onSelectCalendarDate"
+        :weekHeaderTitle="$t('this_week_record')"
+      />
+    </div>
+  </Dialog>
+
+  <Dialog v-model="showStudyDayDialog" :title="studyDayDialogTitle" :footer="false" padding>
     <div
       v-if="!studyDayRecords.length && !(isStudyDayKeyToday(selectedStudyDateKey) && todayCacheMs > 0)"
-      class="text-gray-500 py-6 text-center"
+      class="study-day-empty"
     >
-      当日无学习记录
+      {{ $t('no_study_records') }}
     </div>
-    <ul v-if="studyDayRecords.length" class="study-day-list max-h-70vh overflow-y-auto space-y-3">
-      <li v-for="(row, idx) in studyDayRecords" :key="idx" class="border-b border-gray-200 pb-3 last:border-0">
-        <div class="flex items-center gap-2">
-          <span class="font-medium">{{ row.dictName }}</span>
+    <ul v-if="studyDayRecords.length" class="study-day-list">
+      <li v-for="(row, idx) in studyDayRecords" :key="idx" class="study-day-row">
+        <div class="study-day-head">
+          <span class="study-day-name">{{ row.dictName }}</span>
           <span
             v-if="row.sessionRole && row.sessionRole !== 'single'"
-            class="text-xs px-1.5 py-0.5 rounded-full"
-            :class="{
-              'bg-green-100 text-green-700': row.sessionRole === 'start',
-              'bg-blue-100 text-blue-700': row.sessionRole === 'middle',
-              'bg-orange-100 text-orange-700': row.sessionRole === 'end',
-            }"
+            class="study-role"
+            :class="`study-role--${row.sessionRole}`"
           >
-            {{ { start: '学习开始', middle: '学习中', end: '学习结束' }[row.sessionRole] }}
+            {{ sessionRoleLabel(row.sessionRole) }}
           </span>
         </div>
-        <div class="text-sm text-gray-600 mt-1">
-          时长 {{ msToHourMinute(row.spend) }} · 新学 {{ row.new }} · 复习 {{ row.review }} · 错词 {{ row.wrong }}
-          <template v-if="row.total"> · 共 {{ row.total }} 词</template>
+        <div class="study-day-meta">
+          {{ $t('study_duration') }} {{ msToHourMinute(row.spend) }} · {{ $t('new_words') }} {{ row.new }} ·
+          {{ $t('review') }} {{ row.review }} · {{ $t('wrong_words') }} {{ row.wrong }}
+          <template v-if="row.total"> · {{ $t('total') }} {{ row.total }} {{ $t('word_unit') }}</template>
         </div>
       </li>
     </ul>
@@ -908,26 +1200,1113 @@ onUnmounted(() => {
 </template>
 
 <style scoped lang="scss">
-.stat {
-  @apply w-49% box-border flex flex-col items-center justify-center rounded-xl p-2 bg-[var(--bg-history)];
-  border: 1px solid gainsboro;
+.words-page {
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
 
-  .num {
-    @apply color-[#409eff] text-4xl font-bold;
-  }
+.old-host-notice {
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  background: var(--amber-wash);
+  border-left: 3px solid var(--amber);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
 
-  .txt {
-    @apply color-gray-500;
+  &__link {
+    margin: 0 4px;
+    color: var(--green);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 
-.stat2 {
-  @extend .stat;
-  @apply py-4 flex-1;
-  width: unset;
+.btn-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
 
-  .num {
-    @apply text-2xl break-keep;
+/* ───────── Desk ───────── */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.92fr);
+  gap: clamp(32px, 4vw, 54px);
+  align-items: start;
+  padding-top: 42px;
+}
+
+.current {
+  position: relative;
+  min-width: 0;
+  padding: 6px 0 6px 28px;
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 4px;
+    bottom: 4px;
+    width: 2px;
+    border-radius: 2px;
+    background: linear-gradient(to bottom, var(--green) 0 38%, var(--hairline) 38% 100%);
+  }
+
+  &.is-empty::before {
+    background: var(--hairline);
+  }
+}
+
+.eyebrow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 14px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+
+  .cat {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+    opacity: 0.85;
+  }
+}
+
+.book-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 42px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+
+  &--empty {
+    padding-top: 6px;
+  }
+}
+
+.book-title-btn {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.18s ease;
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.book-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 440px;
+  margin-top: 10px;
+}
+
+.book-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+}
+
+.text-link {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--green);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+
+  &:hover {
+    border-bottom-color: var(--green);
+  }
+
+  &--small {
+    margin-left: 5px;
+    font-size: 11px;
+  }
+}
+
+.progress-wrap {
+  max-width: 440px;
+  margin-top: 30px;
+}
+
+.progress-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.percent {
+  font-family: var(--font-en);
+  font-size: 62px;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  font-variant-numeric: lining-nums;
+
+  sup {
+    position: relative;
+    top: -0.1em;
+    margin-left: 2px;
+    font-size: 22px;
+    line-height: 1;
+    vertical-align: baseline;
+    color: var(--ink-faint);
+  }
+}
+
+.adjust {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+
+.progress-track {
+  position: relative;
+  height: 4px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper-sunken);
+}
+
+.progress-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: block;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 0.35s ease;
+}
+
+.empty-action {
+  display: flex;
+  align-items: center;
+  margin-top: 26px;
+}
+
+/* ───────── Today's note ───────── */
+.today {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  padding: 24px 26px 22px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
+
+  &.is-disabled {
+    background: var(--paper);
+    border-style: dashed;
+    box-shadow: none;
+
+    .task-num .n,
+    .task-num.review .n {
+      color: var(--ink-faint);
+    }
+
+    .task-num.review .n {
+      opacity: 0.7;
+    }
+  }
+}
+
+.note-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 20px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+
+  .goal {
+    color: var(--ink-faint);
+    font-size: 12px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+
+    :deep(.pop-confirm) {
+      margin-left: 2px;
+      vertical-align: baseline;
+    }
+  }
+}
+
+.task-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 28px;
+  margin-bottom: 24px;
+}
+
+.task-num {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+
+  .n {
+    font-family: var(--font-en);
+    font-size: 54px;
+    line-height: 1;
+    color: var(--ink);
+    font-variant-numeric: lining-nums;
+  }
+
+  .u {
+    color: var(--ink-faint);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  &.review {
+    .n {
+      color: var(--amber);
+    }
+
+    .u {
+      margin-right: -4px;
+    }
+  }
+}
+
+.task-sep {
+  align-self: center;
+  width: 1px;
+  height: 34px;
+  background: var(--hairline);
+}
+
+.review-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: help;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.review-tooltip {
+  white-space: pre-wrap;
+}
+
+.random-review-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -10px 0 18px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.today-primary {
+  :deep(.base-button) {
+    width: 100%;
+    height: 44px;
+    font-size: 14px;
+  }
+
+  :deep(.base-button__content) {
+    gap: 7px;
+  }
+}
+
+.today-alt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.today-alt-free {
+  :deep(.base-button) {
+    height: 34px;
+    padding: 0 13px;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+}
+
+.today-alt-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.quiet-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    color: var(--green);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &.is-open {
+    color: var(--green);
+  }
+}
+
+.mode-menu {
+  position: relative;
+}
+
+.mode-chevron {
+  transition: transform 0.18s ease;
+}
+
+.mode-trigger.is-open .mode-chevron {
+  transform: rotate(180deg);
+}
+
+.mode-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  min-width: 196px;
+  max-width: calc(100vw - 36px);
+  padding: 6px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+.mode-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--paper-sunken);
+    color: var(--green);
+  }
+
+  &:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  &__arrow {
+    flex-shrink: 0;
+    color: var(--ink-faint);
+  }
+}
+
+.mode-pop-enter-active,
+.mode-pop-leave-active {
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.mode-pop-enter-from,
+.mode-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* ───────── Ledger strip ───────── */
+.ledger {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(260px, 0.92fr);
+  margin-top: 44px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.ledger-cell {
+  min-width: 0;
+  padding: 20px 26px;
+}
+
+.ledger-cell:first-child {
+  padding-left: 0;
+}
+
+.ledger-cell:last-child {
+  padding-right: 0;
+}
+
+.ledger-cell + .ledger-cell {
+  border-left: 1px solid var(--hairline-soft);
+}
+
+.stats-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  height: 100%;
+}
+
+.stat {
+  min-width: 0;
+
+  .value {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 26px;
+    line-height: 1.1;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+
+    small {
+      color: var(--ink-faint);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 400;
+    }
+  }
+
+  .label {
+    margin-top: 7px;
+    color: var(--ink-faint);
+    font-size: 11.5px;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+}
+
+.ledger-week {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(14px, 2vw, 22px);
+}
+
+.week-bars {
+  flex: 1 1 0;
+  max-width: 280px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: clamp(6px, 0.9vw, 11px);
+  height: 58px;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+
+  .bar {
+    display: block;
+    width: 100%;
+    max-width: 14px;
+    min-height: 2px;
+    border-radius: 2px 2px 1px 1px;
+    background: var(--paper-sunken);
+    transition:
+      height 0.3s ease,
+      background-color 0.2s ease;
+  }
+
+  .d {
+    color: var(--ink-faint);
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    line-height: 1;
+  }
+
+  &.has-study .bar {
+    background: var(--green-muted);
+  }
+
+  &.is-today {
+    .bar {
+      background: var(--green);
+    }
+
+    .d {
+      color: var(--green);
+    }
+  }
+}
+
+.ledger-cal-trigger {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 9px 0 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    color: var(--green);
+    background: var(--paper-sunken);
+  }
+}
+
+.ledger-cal-trigger :deep(svg) {
+  width: 16px;
+  height: 16px;
+}
+
+.ledger-cal-trigger span {
+  transform: translateY(0.5px);
+}
+
+/* ───────── Shelf ───────── */
+.shelf-section {
+  margin-top: 40px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+}
+
+.section-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.section-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+}
+
+.section-action {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.selected-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--green-wash);
+  color: var(--green);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1;
+}
+
+.section-actions :deep(.shelf-delete) {
+  color: var(--red);
+
+  &:hover {
+    background: var(--red-wash);
+    color: var(--red);
+  }
+}
+
+.shelf {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+  padding: 4px 4px 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: 1px solid var(--hairline);
+  scrollbar-width: thin;
+
+  &--empty {
+    align-items: flex-start;
+  }
+}
+
+/* ───────── Calendar & study-day dialogs ───────── */
+.calendar-dialog {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 2px;
+}
+
+.study-day-empty {
+  padding: 28px 0 18px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-size: 16px;
+  color: var(--ink-faint);
+}
+
+.study-day-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.study-day-row {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline-soft);
+
+  &:first-child {
+    padding-top: 4px;
+  }
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 4px;
+  }
+}
+
+.study-day-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.study-day-name {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.study-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  white-space: nowrap;
+
+  &--start {
+    background: var(--green-wash);
+    color: var(--green);
+  }
+
+  &--middle {
+    background: var(--amber-wash);
+    color: var(--amber);
+  }
+
+  &--end {
+    background: var(--paper-sunken);
+    color: var(--ink-soft);
+  }
+}
+
+.study-day-meta {
+  margin-top: 6px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+
+/* ───────── Loading skeleton ───────── */
+.words-skeleton {
+  padding-top: 42px;
+}
+
+.skeleton-line {
+  border-radius: var(--radius-sm);
+  background: var(--paper-sunken);
+}
+
+.skeleton-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.92fr);
+  gap: clamp(32px, 4vw, 54px);
+  align-items: start;
+}
+
+.skeleton-current {
+  padding: 6px 0 6px 28px;
+
+  .skeleton-line + .skeleton-line {
+    margin-top: 14px;
+  }
+}
+
+.skeleton-sheet {
+  padding: 24px 26px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-lg);
+
+  .skeleton-line + .skeleton-line {
+    margin-top: 18px;
+  }
+}
+
+.skeleton-line--eyebrow {
+  width: 96px;
+  height: 11px;
+}
+
+.skeleton-line--title {
+  width: 62%;
+  height: 42px;
+}
+
+.skeleton-line--meta {
+  width: 42%;
+  height: 12px;
+}
+
+.skeleton-line--metric {
+  width: 34%;
+  height: 58px;
+  margin-top: 28px !important;
+}
+
+.skeleton-line--track {
+  width: 100%;
+  max-width: 440px;
+  height: 4px;
+}
+
+.skeleton-line--numbers {
+  width: 58%;
+  height: 54px;
+}
+
+.skeleton-line--button {
+  width: 100%;
+  height: 44px;
+}
+
+.skeleton-line--alt {
+  width: 72%;
+  height: 34px;
+}
+
+.skeleton-ledger {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(260px, 0.92fr);
+  gap: 26px;
+  margin-top: 44px;
+  padding: 20px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.skeleton-line--stat {
+  width: 82%;
+  height: 42px;
+}
+
+.skeleton-line--bars {
+  width: 100%;
+  height: 58px;
+}
+
+.skeleton-shelf {
+  margin-top: 40px;
+}
+
+.skeleton-books {
+  display: flex;
+  gap: 22px;
+  margin-top: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hairline);
+
+  i {
+    display: block;
+    flex: 0 0 128px;
+    height: 176px;
+    border-radius: 2px 6px 6px 2px;
+    background: var(--paper-sunken);
+  }
+}
+
+/* ───────── Responsive ───────── */
+@media (max-width: 1080px) {
+  .desk,
+  .skeleton-desk {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+  }
+
+  .ledger {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 0.85fr);
+  }
+
+  .skeleton-ledger {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 0.85fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .desk,
+  .words-skeleton {
+    padding-top: 26px;
+  }
+
+  .current {
+    padding-left: 22px;
+  }
+
+  .book-title {
+    font-size: 32px;
+
+    &--empty {
+      padding-top: 2px;
+    }
+  }
+
+  .percent {
+    font-size: 48px;
+
+    sup {
+      font-size: 18px;
+    }
+  }
+
+  .progress-wrap {
+    margin-top: 24px;
+  }
+
+  .today {
+    padding: 20px 18px 18px;
+  }
+
+  .task-numbers {
+    gap: 22px;
+  }
+
+  .task-num .n {
+    font-size: 48px;
+  }
+
+  .today-alt {
+    align-items: center;
+  }
+
+  .today-alt-free :deep(.base-button) {
+    height: 40px;
+  }
+
+  .quiet-action {
+    min-height: 44px;
+    padding: 0 2px;
+  }
+
+  .mode-popover {
+    right: 0;
+  }
+
+  .mode-option {
+    min-height: 44px;
+  }
+
+  .ledger {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 34px;
+  }
+
+  .ledger-cell {
+    padding: 18px 0;
+  }
+
+  .ledger-cell + .ledger-cell {
+    border-left: 0;
+    border-top: 1px solid var(--hairline-soft);
+  }
+
+  .stats-row {
+    justify-content: flex-start;
+    gap: 28px;
+  }
+
+  .stat .label {
+    white-space: normal;
+  }
+
+  .ledger-week {
+    gap: 12px;
+    padding-right: 0;
+  }
+
+  .ledger-cal-trigger {
+    min-height: 44px;
+    padding: 0 10px 0 8px;
+  }
+
+  .section-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .section-actions {
+    gap: 0 18px;
+  }
+
+  .section-action {
+    min-height: 44px;
+  }
+
+  .shelf {
+    gap: 16px;
+    padding-bottom: 14px;
+  }
+
+  .skeleton-desk {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+  }
+
+  .skeleton-ledger {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .skeleton-books i {
+    flex-basis: 118px;
+    height: 166px;
   }
 }
 </style>

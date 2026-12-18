@@ -105,7 +105,6 @@
 	"select_dict_to_start": "Bitte wähle ein Wörterbuch, um das Lernen zu starten",
 	"select_dict": "Wörterbuch auswählen",
 	"change_progress": "Fortschritt ändern",
-	"estimated_completion": "Geschätztes Fertigstellungsdatum",
 	"current_progress": "Aktueller Fortschritt",
 	"learned": "Gelernt",
 	"completed_review_stage": "Lernen abgeschlossen — Übergang zur Gesamtwiederholung",

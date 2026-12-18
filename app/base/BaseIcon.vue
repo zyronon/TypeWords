@@ -13,47 +13,58 @@ const emit = defineEmits(['click'])
 
 <template>
   <Tooltip :title="title">
-    <div
+    <button
       v-bind="$attrs"
+      type="button"
+      :disabled="disabled"
+      :aria-label="$attrs['aria-label'] || title || undefined"
       @click="e => !disabled && emit('click', e)"
       class="icon-wrapper"
       :class="{ disabled, noBg, active }"
     >
       <slot />
-    </div>
+    </button>
   </Tooltip>
 </template>
 
 <style scoped lang="scss">
-$w: 1.4rem;
 .icon-wrapper {
   cursor: pointer;
-  //padding: 2rem;
-  width: 2rem;
-  height: 2rem;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.3rem;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-md);
   background: transparent;
-  transition: all 0.3s;
+  color: var(--ink-soft);
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    opacity 0.18s ease;
 
-  &:hover:not(.disabled, .noBg) {
-    background: var(--color-fourth);
+  &:hover:not(:disabled, .noBg) {
+    background: var(--paper-sunken);
+    color: var(--ink);
   }
 
+  &:disabled,
   &.disabled {
     cursor: not-allowed;
-    opacity: 0.3;
+    opacity: 0.45;
   }
 
   &.active {
-    background: var(--color-fourth);
+    background: var(--paper-sunken);
+    color: var(--green);
   }
 
   :deep(svg) {
-    width: $w;
-    height: $w;
+    width: 18px;
+    height: 18px;
   }
 }
 </style>

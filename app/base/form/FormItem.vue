@@ -124,7 +124,7 @@ defineRender(() => {
 
 <style scoped lang="scss">
 .form-error {
-  color: #f56c6c;
+  color: var(--red);
   font-size: 0.8rem;
 }
 </style>

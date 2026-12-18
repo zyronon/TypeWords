@@ -146,6 +146,16 @@ watch(
 .target-modal {
   width: 35rem;
 
+  :deep(.target-number.base-input) {
+    padding: 0 8px;
+  }
+
+  :deep(.target-number .inner) {
+    font-family: var(--font-en);
+    font-size: 22px;
+    text-align: center;
+  }
+
   .mode-item {
     @apply w-50% border border-blue border-solid p-2 rounded-lg cursor-pointer;
   }

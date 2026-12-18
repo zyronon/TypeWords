@@ -4,17 +4,24 @@
       v-if="visible"
       class="message"
       :class="{ [type]: true, shadow }"
+      :role="type === 'error' ? 'alert' : 'status'"
+      :aria-live="type === 'error' ? 'assertive' : 'polite'"
+      aria-atomic="true"
       @mouseenter="handleMouseEnter"
       @mouseleave="handleMouseLeave"
     >
+      <span class="message-accent" aria-hidden="true"></span>
       <div class="message-content">
-        <IconFluentCheckmarkCircle20Filled v-if="props.type === 'success'" class="message-icon" />
-        <IconFluentErrorCircle20Filled v-if="props.type === 'warning'" class="message-icon" />
-        <IconFluentErrorCircle20Filled v-if="props.type === 'info'" class="message-icon" />
-        <IconFluentDismissCircle20Filled v-if="props.type === 'error'" class="message-icon" />
+        <IconFluentCheckmarkCircle20Filled v-if="props.type === 'success'" class="message-icon" aria-hidden="true" />
+        <IconFluentErrorCircle20Filled
+          v-if="props.type === 'warning' || props.type === 'info'"
+          class="message-icon"
+          aria-hidden="true"
+        />
+        <IconFluentDismissCircle20Filled v-if="props.type === 'error'" class="message-icon" aria-hidden="true" />
         <span class="message-text">{{ message }}</span>
 
-        <button v-if="action" class="message-action" @click="handleAction">{{ action.text }}</button>
+        <button v-if="action" type="button" class="message-action" @click="handleAction">{{ action.text }}</button>
 
         <Close v-if="showClose" class="message-close" @click="close" />
       </div>
@@ -51,9 +58,10 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits(['close'])
 const visible = ref(false)
-let timer = null
+let timer: ReturnType<typeof setTimeout> | null = null
 
 const startTimer = () => {
+  clearTimer()
   if (props.duration > 0) {
     timer = setTimeout(close, props.duration)
   }
@@ -79,11 +87,12 @@ const handleAction = () => {
 }
 
 const close = () => {
+  if (!visible.value) return
   visible.value = false
-  // 延迟发出close事件，等待动画完成
+  // 延迟发出 close 事件，等待动画完成
   setTimeout(() => {
     emit('close')
-  }, 300) // 等待动画完成（0.3秒）
+  }, 300)
 }
 
 onMounted(() => {
@@ -107,105 +116,115 @@ defineExpose({
 
 <style scoped lang="scss">
 .message {
-  border: 1px solid #ebeef5;
-  transition: all 0.3s ease;
+  --toast-accent: var(--ink-faint);
+  position: relative;
+  box-sizing: border-box;
+  min-width: min(260px, calc(100vw - 32px));
+  max-width: min(560px, calc(100vw - 32px));
+  width: fit-content;
+  padding: 12px 16px 12px 18px;
+  overflow: hidden;
   pointer-events: auto;
-  @apply rounded-md py-3 px-5 relative min-w-50 text-base;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 
   &.shadow {
-    @apply shadow-xl;
+    box-shadow: var(--shadow-pop);
   }
 
   &.success {
-    background: #f0f9ff;
-    border-color: #67c23a;
-    color: #67c23a;
+    --toast-accent: var(--green);
   }
 
   &.warning {
-    background: #fdf6ec;
-    border-color: #e6a23c;
-    color: #e6a23c;
+    --toast-accent: var(--amber);
   }
 
   &.info {
-    background: #f4f4f5;
-    border-color: #c1c1c1;
-    color: #909399;
+    --toast-accent: var(--ink-faint);
   }
 
   &.error {
-    background: #fef0f0;
-    border-color: #f56c6c;
-    color: #f56c6c;
+    --toast-accent: var(--red);
   }
 }
 
-// 深色模式支持
-html.dark {
-  .message {
-    background: var(--color-second);
-    border-color: var(--color-item-border);
-    color: var(--color-main-text);
-
-    &.success {
-      background: rgb(42, 50, 40);
-      border-color: #67c23a;
-      color: #67c23a;
-    }
-
-    &.warning {
-      background: rgb(51, 47, 40);
-      border-color: #e6a23c;
-      color: #e6a23c;
-    }
-
-    &.info {
-      background: rgb(44, 45, 48);
-      border-color: #909399;
-      color: #909399;
-    }
-
-    &.error {
-      background: #342a2b;
-      border-color: #f56c6c;
-      color: #f56c6c;
-    }
-  }
+.message-accent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--toast-accent);
 }
 
 .message-content {
-  @apply flex items-center gap-2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.message-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--toast-accent);
 }
 
 .message-text {
-  @apply flex-1 lh-none;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .message-action {
-  @apply ml-2 shrink-0 cp text-sm font-medium px-2 py-0.5 rounded color-blue;
+  flex-shrink: 0;
+  margin-left: 4px;
+  padding: 2px 8px;
   border: 1px solid currentColor;
+  border-radius: 6px;
   background: transparent;
-  line-height: 1.4;
-  transition: opacity 0.2s;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--green-wash);
+  }
 }
 
 .message-close {
-  @apply w-10 flex justify-end cp opacity-70 hover:opacity-100;
+  flex-shrink: 0;
+  color: var(--ink-faint);
+
+  &:hover {
+    color: var(--ink);
+  }
 }
 
 .message-fade-enter-active,
 .message-fade-leave-active {
-  transition: all 0.3s ease;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
 }
 
-.message-fade-enter-from {
-  opacity: 0;
-  transform: translateY(-40px);
-}
-
+.message-fade-enter-from,
 .message-fade-leave-to {
   opacity: 0;
-  transform: translateY(-40px);
+  transform: translateY(-10px);
 }
 </style>

@@ -1,16 +1,14 @@
+import { getCurrentScope, onScopeDispose } from 'vue'
 import { useSettingStore } from '../stores/setting.ts'
 
 type Theme = 'light' | 'dark'
 
+const DARK_QUERY = '(prefers-color-scheme: dark)'
+
 // 获取系统主题
 export function getSystemTheme(): Theme {
-  if (import.meta.server) return 'light'
-  if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-    return 'dark'
-  } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-    return 'light'
-  }
-  return 'light' // 默认浅色模式
+  if (import.meta.server || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light'
+  return window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light'
 }
 
 // 交换主题名称
@@ -18,44 +16,34 @@ export function swapTheme(theme: Theme): Theme {
   return theme === 'light' ? 'dark' : 'light'
 }
 
-// 监听系统主题变化
-export function listenToSystemThemeChange(call: (theme: Theme) => void) {
-  if (import.meta.server) return
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
-    if (e.matches) {
-      // console.log('系统已切换到深色模式');
-      call('dark')
-    }
-  })
-  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', e => {
-    if (e.matches) {
-      // console.log('系统已切换到浅色模式');
-      call('light')
-    }
-  })
+// 监听系统主题变化，返回取消监听函数
+export function listenToSystemThemeChange(call: (theme: Theme) => void): () => void {
+  if (import.meta.server || typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
+  const mediaQuery = window.matchMedia(DARK_QUERY)
+  const handler = (e: MediaQueryListEvent) => call(e.matches ? 'dark' : 'light')
+  mediaQuery.addEventListener('change', handler)
+  return () => mediaQuery.removeEventListener('change', handler)
 }
 
 export function setTheme(val: string) {
-  // auto模式下，则通过查询系统主题来设置主题名称
-  if (import.meta.client) {
-    document.documentElement.className = val === 'auto' ? getSystemTheme() : val
-  }
+  if (!import.meta.client || typeof document === 'undefined') return
+  const resolved = val === 'auto' ? getSystemTheme() : val === 'dark' ? 'dark' : 'light'
+  const root = document.documentElement
+  root.classList.toggle('dark', resolved === 'dark')
+  root.classList.toggle('light', resolved === 'light')
+  root.dataset.theme = resolved
 }
 
 export default function useTheme() {
   const settingStore = useSettingStore()
 
-  // 开启监听系统主题变更,后期可以通过用户配置来决定是否开启
-  listenToSystemThemeChange((theme: Theme) => {
-    return
-    // 如果系统主题变更后和当前的主题一致，则不需要再重新切换
-    if (settingStore.theme === theme) {
-      return
-    }
-
-    settingStore.theme = theme
-    setTheme(theme)
+  const stopListening = listenToSystemThemeChange(() => {
+    if (settingStore.theme !== 'auto') return
+    setTheme('auto')
   })
+  if (getCurrentScope()) {
+    onScopeDispose(stopListening)
+  }
 
   function toggleTheme() {
     // auto模式下，默认是使用系统主题，切换时应该使用当前系统主题为基础进行切换
@@ -65,10 +53,10 @@ export default function useTheme() {
 
   // 获取当前具体的主题名称
   function getTheme(): Theme {
-    if (import.meta.client) {
-      return settingStore.theme === 'auto' ? getSystemTheme() : (settingStore.theme as Theme)
+    if (import.meta.client && typeof window !== 'undefined') {
+      return settingStore.theme === 'auto' ? getSystemTheme() : (settingStore.theme === 'dark' ? 'dark' : 'light')
     }
-    // auto模式下，则通过查询系统主题来获取当前具体的主题名称
+    return 'light'
   }
 
   return {

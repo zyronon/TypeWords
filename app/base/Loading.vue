@@ -13,7 +13,7 @@
   display: 'flex',
   justifyContent: 'center',
   alignItems: 'center',
-  background: 'rgba(255, 255, 255, 0.7)',
+  background: 'color-mix(in srgb, var(--paper) 72%, transparent)',
   zIndex: 9999
   }"
   >
