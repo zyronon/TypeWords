@@ -59,4 +59,40 @@ withDefaults(
   </div>
 </template>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.text {
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.7;
+
+  .title {
+    margin-bottom: 4px;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  li > .title {
+    margin-bottom: 2px;
+  }
+
+  ul ul {
+    margin-top: 4px;
+    gap: 4px;
+  }
+
+  a,
+  .color-link {
+    color: var(--green);
+  }
+}
+</style>

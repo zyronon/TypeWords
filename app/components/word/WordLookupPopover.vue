@@ -228,12 +228,27 @@ watch(
   min-width: min(15rem, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   overflow: auto;
-  background: var(--color-tooltip-bg);
-  border: 1px solid var(--color-item-border);
-  border-radius: 0.5rem;
-  padding: 0.75rem 1rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font-family: var(--font-ui);
   pointer-events: auto;
+
+  .color-gray {
+    color: var(--ink-faint);
+  }
+
+  .text-link {
+    color: var(--green);
+    font-size: 12px;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
 .word-lookup-popover--external {
@@ -244,27 +259,34 @@ watch(
 
 .dictionary-tabs {
   display: flex;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--color-item-border);
-  border-radius: 0.5rem;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--paper);
 }
 
 .dictionary-tab {
-  padding: 0.25rem 0.75rem;
+  padding: 4px 10px;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: 5px;
   background: transparent;
-  color: inherit;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &[aria-selected='true'] {
-    background: var(--color-item-border);
-    color: var(--color-main-text);
+    background: var(--paper-raised);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(42, 36, 29, 0.08);
   }
 
   &:focus-visible {
-    outline: 2px solid currentColor;
+    outline: 2px solid var(--green);
     outline-offset: 2px;
   }
 }
@@ -273,15 +295,15 @@ watch(
   display: block;
   width: 100%;
   height: min(32rem, calc(100dvh - 10rem));
-  border: 0;
-  border-radius: 0.25rem;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-md);
   background: #fff;
 }
 
 .close-btn {
   position: absolute;
-  top: 1.1rem;
-  right: 1rem;
+  top: 12px;
+  right: 12px;
   z-index: 1;
 }
 
@@ -293,5 +315,13 @@ watch(
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .dictionary-tab {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

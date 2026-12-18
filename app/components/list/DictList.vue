@@ -177,8 +177,17 @@ function firstChar(name?: string) {
   }
 
   &.is-active {
-    background: var(--paper-raised);
-    box-shadow: inset 2px 0 0 var(--green);
+    background: var(--green-wash);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent);
+
+    .dict-row__name {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .dict-row__action {
+      color: var(--green);
+    }
   }
 }
 

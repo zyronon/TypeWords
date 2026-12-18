@@ -12,12 +12,14 @@ withDefaults(
     share?: boolean
     wechat?: boolean
     github?: boolean
+    monochrome?: boolean
   }>(),
   {
     type: 'vertical',
     share: true,
     github: true,
     wechat: true,
+    monochrome: false,
   }
 )
 const Dialog = defineAsyncComponent(() => import('@/base/dialog/Dialog.vue'))
@@ -30,7 +32,10 @@ const qqQrSrc = withAppBaseURL('/imgs/channel/qq.jpg')
 </script>
 
 <template>
-  <div class="center" :class="type === 'vertical' ? 'flex-col gap-1' : 'gap-4'">
+  <div
+    class="center channel-icons"
+    :class="[type === 'vertical' ? 'flex-col gap-1' : 'gap-4', { 'is-monochrome': monochrome }]"
+  >
     <Github v-if="github" />
 
     <WeChat v-if="wechat" />
@@ -89,4 +94,42 @@ const qqQrSrc = withAppBaseURL('/imgs/channel/qq.jpg')
     </div>
   </Dialog>
 </template>
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.channel-icons.is-monochrome {
+  gap: 4px !important;
+  color: var(--ink-faint);
+
+  :deep(a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: inherit !important;
+  }
+
+  :deep(.icon-wrapper) {
+    width: 32px;
+    height: 32px;
+    color: inherit !important;
+    background: transparent !important;
+    transition: color 0.15s ease;
+  }
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
+    color: currentColor !important;
+  }
+
+  :deep(.icon-wrapper:hover),
+  :deep(a:hover) .icon-wrapper,
+  :deep(a:focus-visible) .icon-wrapper {
+    color: var(--green) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .channel-icons.is-monochrome :deep(.icon-wrapper) {
+    transition-duration: 0.01ms;
+  }
+}
+</style>

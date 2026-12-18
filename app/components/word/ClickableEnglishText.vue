@@ -27,7 +27,7 @@ function onWordClick(e: MouseEvent, token: string) {
 }
 
 /** 与 SentenceHightLightWord 一致：仅目标词（含变形）应用高亮 / 默写遮罩 */
-function tokenClass(token: string,) {
+function tokenClass(token: string) {
   const classes = ['clickable-word']
   if (props.word && isHighlightToken(token, props.word)) {
     if (props.highLight) classes.push('highlight-word')
@@ -51,12 +51,19 @@ function tokenClass(token: string,) {
 <style scoped lang="scss">
 .clickable-word {
   cursor: pointer;
-  border-radius: 0.15rem;
-  transition: background-color 0.15s ease;
+  border-radius: 3px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    @apply bg-green/70! color-black;
+    background: var(--green-wash);
+    color: var(--ink);
   }
 }
 
+.highlight-word {
+  color: var(--green);
+  font-weight: 600;
+}
 </style>

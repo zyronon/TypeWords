@@ -11,7 +11,7 @@ import { _getDictDataByUrl, resourceWrap, shuffle, throttle } from '@/core/utils
 import { useRoute, useRouter } from 'vue-router'
 import Footer from '@/components/word/Footer.vue'
 import Panel from '@/components/Panel.vue'
-import { BaseIcon, Dialog, Toast, ToastComponent } from '@/base'
+import { BaseIcon, Dialog, Toast } from '@/base'
 import WordList from '@/components/list/WordList.vue'
 import TypeWord from '@/components/word/TypeWord.vue'
 import Empty from '@/components/Empty.vue'
@@ -227,6 +227,9 @@ async function reloadRemotePracticeSession(): Promise<boolean> {
 }
 
 onMounted(async () => {
+  if (typeof window !== 'undefined' && window.innerWidth <= 768 && settingStore.showPanel) {
+    settingStore.showPanel = false
+  }
   //如果是从单词学习主页过来的，就直接使用；否则等待加载
   if (runtimeStore.routeData) {
     await initData(null, true)
@@ -322,6 +325,9 @@ async function initData(initVal?: TaskWords, init: boolean = false) {
   knownCacheUpdatedAt = Math.max(knownCacheUpdatedAt, Date.now())
   isIniting.value = false
   settling = isComplete = false
+  if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+    settingStore.showPanel = false
+  }
 }
 
 /**
@@ -533,7 +539,7 @@ useEvents([
 </script>
 
 <template>
-  <PracticeLayout v-loading="loading" panelLeft="var(--word-panel-margin-left)">
+  <PracticeLayout v-loading="loading" panelLeft="var(--word-panel-margin-left)" variant="words">
     <template v-slot:practice>
       <div
         class="practice-word"
@@ -541,72 +547,112 @@ useEvents([
           fontSize: settingStore.fontSize.wordTranslateFontSize + 'px',
         }"
       >
-        <div class="fixed z-99999 center mt-3" v-if="statStore.timerPaused">
-          <ToastComponent
-            :duration="0"
-            :anim="statStore.timerPauseReason !== 'auto_visibility'"
-            :shadow="false"
-            :showClose="true"
-            :message="statStore.timerPauseReason === 'auto_idle' ? '已连续 3 分钟无键盘操作，计时已暂停' : '计时已暂停'"
-            @close="statStore.resumeTimer"
-          />
+        <header class="practice-top">
+          <div class="practice-top__left">
+            <button
+              type="button"
+              class="top-back"
+              :aria-label="$t('back_to_words')"
+              :title="$t('back_to_words')"
+              @click="router.push('/words')"
+            >
+              <IconFluentArrowLeft16Regular width="18" aria-hidden="true" />
+            </button>
+            <div class="practice-title">
+              <span class="practice-title__eyebrow">{{ store.sdict.category || 'PRACTICE' }}</span>
+              <span class="practice-title__name">{{ store.sdict.name }}</span>
+            </div>
+          </div>
+          <div class="practice-top__meta">
+            <span v-if="taskWords.new.length && settingStore.wordPracticeMode !== WordPracticeMode.Shuffle" class="practice-group">
+              {{ $t('group_n', { n: Math.max(1, store.currentGroup) }) }}
+            </span>
+            <span class="practice-count">
+              {{ data.index + 1 }}<i>/</i>{{ data.words.length }}
+            </span>
+          </div>
+        </header>
+
+        <div v-if="statStore.timerPaused" class="pause-banner" role="status">
+          <span class="pause-banner__icon" aria-hidden="true">
+            <IconFluentPause16Regular width="15" />
+          </span>
+          <span class="pause-banner__text">
+            {{
+              statStore.timerPauseReason === 'auto_idle'
+                ? '已连续 3 分钟无键盘操作，计时已暂停'
+                : $t('paused_label') + ' · ' + $t('time')
+            }}
+          </span>
+          <button type="button" class="pause-banner__action" @click="statStore.resumeTimer()">
+            {{ $t('resume_timer') }}
+          </button>
         </div>
 
-        <WordMarkPickList
-          v-if="isQuickMarkWordList"
-          :words="data.words"
-          @complete="onWordMarkPickComplete"
-          @back="isQuickMarkWordList = false"
-        />
+        <div class="practice-stage">
+          <WordMarkPickList
+            v-if="isQuickMarkWordList"
+            :words="data.words"
+            @complete="onWordMarkPickComplete"
+            @back="isQuickMarkWordList = false"
+          />
 
-        <div class="mb-50 w-full" v-else>
-          <PrevAndNextWord
-            :data="data"
-            :isWordMasked="effective.isWordMasked"
-            @next="nav.next(false)"
-            @prev="nav.prev"
-            @openNotice="onboardingHostRef?.openConflictNotice2"
-          />
-          <TypeWord
-            :word="word"
-            :question="data.question"
-            :practiceType="currentPracticeType"
-            :phaseKey="currentPhaseKey"
-            @complete="nav.next"
-            @wrong="session.onTypeWrong"
-            @mastered="session.onWordMastered"
-            @know="session.onWordKnow"
-            @skip="session.skip"
-            @quickMark="isQuickMarkWordList = true"
-            @toggle-simple="session.toggleWordSimpleForCurrent"
-          />
+          <template v-else>
+            <PrevAndNextWord
+              :data="data"
+              :isWordMasked="effective.isWordMasked"
+              @next="nav.next(false)"
+              @prev="nav.prev"
+              @openNotice="onboardingHostRef?.openConflictNotice2"
+            />
+            <TypeWord
+              :word="word"
+              :question="data.question"
+              :practiceType="currentPracticeType"
+              :phaseKey="currentPhaseKey"
+              @complete="nav.next"
+              @wrong="session.onTypeWrong"
+              @mastered="session.onWordMastered"
+              @know="session.onWordKnow"
+              @skip="session.skip"
+              @quickMark="isQuickMarkWordList = true"
+              @toggle-simple="session.toggleWordSimpleForCurrent"
+            />
+          </template>
         </div>
       </div>
     </template>
     <template v-slot:panel>
       <Panel>
         <template v-slot:title>
-          <div class="center gap-1">
-            <span>{{ store.sdict.name }}</span>
+          <div class="panel-head">
+            <span class="panel-name">{{ store.sdict.name }}</span>
+            <span class="panel-count">{{ data.words.length }}</span>
+            <div class="panel-head__actions">
+              <GroupList
+                @click="jumpToGroup"
+                v-if="taskWords.new.length && settingStore.wordPracticeMode !== WordPracticeMode.Shuffle"
+              />
+              <BaseIcon
+                class="panel-icon"
+                v-if="taskWords.new.length"
+                @click="continueStudy"
+                :title="`下一组(${settingStore.shortcutKeyMap[ShortcutKey.NextChapter]})`"
+              >
+                <IconFluentArrowRight16Regular width="18" aria-hidden="true" />
+              </BaseIcon>
 
-            <GroupList
-              @click="jumpToGroup"
-              v-if="taskWords.new.length && settingStore.wordPracticeMode !== WordPracticeMode.Shuffle"
-            />
-            <BaseIcon
-              v-if="taskWords.new.length"
-              @click="continueStudy"
-              :title="`下一组(${settingStore.shortcutKeyMap[ShortcutKey.NextChapter]})`"
-            >
-              <IconFluentArrowRight16Regular class="arrow" width="22" />
-            </BaseIcon>
-
-            <BaseIcon @click="randomWrite" :title="`随机默写(${settingStore.shortcutKeyMap[ShortcutKey.RandomWrite]})`">
-              <IconFluentArrowShuffle16Regular class="arrow" width="22" />
-            </BaseIcon>
+              <BaseIcon
+                class="panel-icon"
+                @click="randomWrite"
+                :title="`随机默写(${settingStore.shortcutKeyMap[ShortcutKey.RandomWrite]})`"
+              >
+                <IconFluentArrowShuffle16Regular width="18" aria-hidden="true" />
+              </BaseIcon>
+            </div>
           </div>
         </template>
-        <div class="panel-page-item pl-4">
+        <div class="panel-page-item">
           <WordList
             v-if="data.words.length"
             :is-active="settingStore.showPanel"
@@ -636,10 +682,10 @@ useEvents([
   />
   <Dialog
     v-model="showRemoteReloadDialog"
-    title="检测到其他设备的新进度，是否重新加载？"
-    content="重新加载将使用其他设备的最新练习进度；保留当前进度则继续本页练习。"
-    confirm-button-text="重新加载"
-    cancel-button-text="保留当前进度"
+    :title="$t('new_progress_found')"
+    :content="$t('remote_reload_desc')"
+    :confirm-button-text="$t('reload_progress')"
+    :cancel-button-text="$t('keep_progress')"
     :footer="true"
     :padding="true"
     :show-close="false"
@@ -651,50 +697,284 @@ useEvents([
 </template>
 
 <style scoped lang="scss">
-.practice-wrapper {
-  @apply w-full h-full flex justify-center overflow-hidden;
+.practice-word {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  padding: 0 36px 172px;
+  color: var(--ink);
 }
 
-.practice-word {
-  @apply h-full flex flex-col justify-between items-center relative text-2xl;
-  width: var(--toolbar-width);
+.practice-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  min-height: 64px;
+  margin: 0 -36px;
+  padding: 10px 32px 10px 28px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.practice-top__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.top-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+}
+
+.practice-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.practice-title__eyebrow {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.practice-title__name {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.practice-top__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.practice-group {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.practice-count {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  i {
+    margin: 0 3px;
+    color: var(--ink-faint);
+    font-style: normal;
+  }
+}
+
+.pause-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  width: 100%;
+  max-width: 40rem;
+  box-sizing: border-box;
+  margin-top: 10px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 30%, var(--hairline));
+  border-radius: var(--radius-lg);
+  background: var(--amber-wash);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.pause-banner__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  color: var(--amber);
+}
+
+.pause-banner__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.pause-banner__action {
+  flex-shrink: 0;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper);
+    color: var(--amber);
+  }
+}
+
+.practice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-top: 12px;
+  box-sizing: border-box;
+
+  > :first-child {
+    width: 100%;
+  }
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.panel-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-count {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.panel-head__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  margin-left: -4px;
+  flex-shrink: 0;
+}
+
+.panel-icon {
+  width: 28px !important;
+  height: 28px !important;
+
+  :deep(svg) {
+    width: 17px;
+    height: 17px;
+  }
 }
 
 @media (max-width: 768px) {
   .practice-word {
-    width: 100%;
+    padding: 0 16px 196px;
+  }
 
-    .absolute.z-1.top-4 {
-      /* // 提高层级，确保不被遮挡*/
-      z-index: 100;
+  .practice-top {
+    min-height: 56px;
+    margin: 0 -16px;
+    padding: 6px 14px 6px 10px;
+  }
 
-      .center.gap-2.cursor-pointer {
-        min-height: 44px;
-        min-width: 44px;
-        padding: 0.5rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+  .top-back {
+    width: 44px;
+    height: 44px;
+  }
 
-        .word {
-          /*// 文字不拦截点击*/
-          pointer-events: none;
-        }
+  .practice-title__name {
+    font-size: 15px;
+  }
 
-        .arrow {
-          /*// 箭头图标不拦截点击*/
-          pointer-events: none;
-        }
-      }
-    }
+  .practice-top__meta {
+    gap: 8px;
+  }
+
+  .pause-banner {
+    margin-top: 6px;
+    padding: 8px 8px 8px 10px;
+  }
+
+  .pause-banner__action {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .practice-stage {
+    padding-top: 8px;
   }
 }
 
-.word-panel-wrapper {
-  position: absolute;
-  left: var(--panel-margin-left);
-  top: 0.8rem;
-  z-index: 1;
-  height: calc(100% - 1.5rem);
+@media (prefers-reduced-motion: reduce) {
+  .top-back,
+  .pause-banner__action {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

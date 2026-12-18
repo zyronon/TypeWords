@@ -314,9 +314,9 @@ useEvents([
 
 <template>
   <div class="typing-word" v-if="word.word.length">
-    <div class="flex flex-col items-center">
-      <!-- 音标 + 发音按钮（通过 slot 传入 VolumeIcon） -->
-      <div class="flex gap-1 mt-10 md:mt-30">
+    <div class="typing-word__inner">
+      <!-- 音标 + 发音 -->
+      <div class="phonetic-row">
         <div
           class="phonetic"
           :class="effective.isWordMasked && 'word-shadow'"
@@ -332,6 +332,7 @@ useEvents([
           / {{ word.phonetic1 }} /
         </div>
         <VolumeIcon
+          class="volume-btn"
           :title="`发音(${settingStore.shortcutKeyMap[ShortcutKey.PlayWordPronunciation]})`"
           ref="volumeIconRef"
           :cb="onVolumeIconClick"
@@ -343,7 +344,7 @@ useEvents([
         <div
           id="word-wrap"
           ref="word-wrap"
-          class="word my-1"
+          class="word"
           :style="{ fontSize: settingStore.fontSize.wordForeignFontSize + 'px' }"
           @mouseenter="onMouseEnter"
           @mouseleave="hideWord"
@@ -364,71 +365,83 @@ useEvents([
         </div>
       </Tooltip>
 
-      <!-- 操作按钮行 -->
-      <div class="mt-1 flex gap-4">
+      <!-- 操作行 -->
+      <div class="action-row">
         <BaseIcon
+          class="action-btn"
+          :class="{ 'is-on': isSimple }"
           @click="emit('toggleSimple')"
           :title="
             (!isSimple ? $t('mark_mastered') : $t('unmark_mastered')) +
             `(${settingStore.shortcutKeyMap[ShortcutKey.ToggleSimple]})`
           "
         >
-          <IconFluentCheckmarkCircle16Regular v-if="!isSimple" />
-          <IconFluentCheckmarkCircle16Filled v-else />
-        </BaseIcon>
-        <BaseIcon @click="editNote" :title="editingNote ? '完成编辑笔记' : '编辑笔记'">
-          <IconFluentClipboardTextEdit20Regular />
+          <IconFluentCheckmarkCircle20Regular v-if="!isSimple" aria-hidden="true" />
+          <IconFluentCheckmarkCircle20Filled v-else aria-hidden="true" />
         </BaseIcon>
         <BaseIcon
+          class="action-btn"
+          :class="{ 'is-on': editingNote }"
+          @click="editNote"
+          :title="editingNote ? '完成编辑笔记' : '编辑笔记'"
+        >
+          <IconFluentClipboardTextEdit20Regular aria-hidden="true" />
+        </BaseIcon>
+        <BaseIcon
+          class="action-btn"
+          :class="{ 'is-on': isCollect }"
           @click="collect"
           :title="
             (!isCollect ? $t('collect') : $t('uncollect')) +
             `(${settingStore.shortcutKeyMap[ShortcutKey.ToggleCollect]})`
           "
         >
-          <IconFluentStar20Regular v-if="!isCollect" />
-          <IconFluentStar20Filled v-else />
+          <IconFluentStar20Regular v-if="!isCollect" aria-hidden="true" />
+          <IconFluentStar20Filled v-else aria-hidden="true" />
         </BaseIcon>
         <span ref="collectAnchorRef" class="inline-flex">
           <BaseIcon
-            class="word-collect-anchor"
+            class="action-btn word-collect-anchor"
             @click="openCollectPicker"
             :title="`${$t('collect_to_dict')}(${settingStore.shortcutKeyMap[ShortcutKey.CollectToDict]})`"
           >
-            <IconFluentStarAdd16Regular />
+            <IconFluentStarAdd16Regular aria-hidden="true" />
           </BaseIcon>
         </span>
-        <BaseIcon @click="emit('skip')" :title="`${$t('skip_word')}(${settingStore.shortcutKeyMap[ShortcutKey.Next]})`">
-          <IconFluentArrowBounce20Regular class="transform-rotate-180" />
+        <BaseIcon
+          class="action-btn"
+          @click.stop="emit('skip')"
+          :title="`${$t('skip_word')}(${settingStore.shortcutKeyMap[ShortcutKey.Next]})`"
+        >
+          <IconFluentArrowBounce20Regular class="transform-rotate-180" aria-hidden="true" />
         </BaseIcon>
       </div>
 
-      <!-- 笔记编辑区 -->
-      <template v-if="showNote">
-        <div class="flex flex-col gap-2 w-full mt-4">
-          <div class="flex">
-            <div class="label">笔记</div>
-            <Textarea
-              autofocus
-              v-if="editingNote"
-              v-model="noteInputValue"
-              placeholder="记录这个单词的个人笔记"
-              :autosize="{ minRows: 4, maxRows: 8 }"
-              class="note-textarea"
-            />
-            <div v-else class="note-content">{{ store.noteData[word.word] }}</div>
+      <!-- 笔记 -->
+      <div v-if="showNote" class="note-card">
+        <div class="note-head">{{ $t('note') }}</div>
+        <template v-if="editingNote">
+          <Textarea
+            autofocus
+            v-model="noteInputValue"
+            placeholder="记录这个单词的个人笔记"
+            :autosize="{ minRows: 3, maxRows: 8 }"
+            class="note-textarea"
+          />
+          <div class="note-actions">
+            <BaseButton v-if="store.noteData[word.word]" size="small" type="text" class="note-delete" @click="deleteNote">
+              {{ $t('delete') }}
+            </BaseButton>
+            <span class="note-actions__spacer"></span>
+            <BaseButton size="small" type="info" @click="cancelNote">{{ $t('cancel') }}</BaseButton>
+            <BaseButton size="small" type="primary" @click="saveNote">{{ $t('save') }}</BaseButton>
           </div>
-          <div v-if="editingNote" class="flex justify-end mt-2">
-            <BaseButton size="large" type="info" v-if="store.noteData[word.word]" @click="deleteNote">删除</BaseButton>
-            <BaseButton size="large" @click="cancelNote">取消</BaseButton>
-            <BaseButton size="large" type="primary" @click="saveNote">保存</BaseButton>
-          </div>
-        </div>
-        <div class="line-white my-3"></div>
-      </template>
+        </template>
+        <div v-else class="note-content">{{ store.noteData[word.word] }}</div>
+      </div>
 
-      <!-- 提示 Toast -->
-      <div class="center mt-3" v-if="notice.show && settingStore.showUsageTips">
+      <!-- 提示 -->
+      <div class="usage-tip" v-if="notice.show && settingStore.showUsageTips">
         <ToastComponent
           :duration="0"
           confirm
@@ -440,7 +453,7 @@ useEvents([
         />
       </div>
 
-      <!-- 自测 UI -->
+      <!-- 自测 -->
       <WordIdentifyPanel
         v-if="!showWordResult && !showFullWord && practiceType === WordPracticeType.Identify"
         :key="word.word"
@@ -455,8 +468,7 @@ useEvents([
         @quickMark="emit('quickMark')"
       />
 
-      <!-- WordMetaPanel: 翻译 + 例句 + 短语 + 词源 等展示 -->
-      <!--      不要加key，里面有个只显示一次的变量-->
+      <!-- 翻译 / 例句 / 短语 / 词源 -->
       <WordMetaPanel
         ref="wordMetaPanelRef"
         :word="word"
@@ -471,53 +483,179 @@ useEvents([
 
 <style scoped lang="scss">
 .typing-word {
+  position: relative;
   width: 100%;
   flex: 1;
+  color: var(--ink);
   word-break: break-word;
-  position: relative;
-  color: var(--color-font-2);
+}
 
-  .phonetic {
-    color: var(--color-font-1);
-    font-family: var(--word-font-family);
-    font-size: 1.2rem;
+.typing-word__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.phonetic-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 36px;
+  color: var(--ink-faint);
+}
+
+.phonetic {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+}
+
+.volume-btn {
+  width: 36px !important;
+  height: 36px !important;
+  color: var(--ink-faint);
+
+  :deep(svg) {
+    width: 17px;
+    height: 17px;
   }
 
-  .word {
-    font-size: 3rem;
-    line-height: 1;
-    font-family: var(--en-article-family);
-    letter-spacing: 0.3rem;
-  }
-
-  .is-wrong {
-    animation: shake 0.82s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-  }
-
-  .input,
-  .right {
-    color: rgb(22, 163, 74);
-  }
-
-  .wrong {
-    color: rgba(red, 0.6);
-  }
-
-  .label {
-    width: 6rem;
-    flex-shrink: 0;
-  }
-
-  .note-content {
-    @apply whitespace-pre-wrap;
+  &:hover {
+    color: var(--green);
   }
 }
 
-@media (max-width: 768px) {
-  .typing-word {
-    .label {
-      @apply w-unset mr-2;
-    }
+.word {
+  display: inline-flex;
+  justify-content: center;
+  max-width: 100%;
+  margin: 4px 0 6px;
+  font-family: var(--font-en);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.015em;
+  text-align: center;
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 2px;
+}
+
+.action-btn {
+  width: 36px !important;
+  height: 36px !important;
+  color: var(--ink-faint);
+
+  :deep(svg) {
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    color: var(--ink);
+  }
+
+  &.is-on {
+    color: var(--green);
+    background: var(--green-wash);
+  }
+}
+
+.note-card {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px 16px 14px;
+  text-align: left;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
+}
+
+.note-head {
+  margin-bottom: 6px;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.note-content {
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-textarea {
+  :deep(textarea) {
+    background: var(--paper);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    line-height: 1.75;
+  }
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.note-actions__spacer {
+  flex: 1;
+}
+
+.note-delete {
+  color: var(--red) !important;
+}
+
+.usage-tip {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .phonetic {
+    font-size: 12px;
+  }
+
+  .action-btn {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .volume-btn {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  .note-card {
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action-btn {
+    transition-duration: 0.01ms;
   }
 }
 </style>

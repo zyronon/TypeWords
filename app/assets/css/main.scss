@@ -445,8 +445,13 @@ a:hover {
 
   &.active {
     background: var(--green-wash);
-    box-shadow: inset 2px 0 0 var(--green);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent);
     opacity: 1;
+
+    .item-title .word {
+      color: var(--green);
+      font-weight: 600;
+    }
 
     .item-sub-title {
       color: var(--ink-soft);
@@ -460,7 +465,8 @@ a:hover {
   }
 
   &:hover {
-    @extend .active;
+    background: var(--paper-sunken);
+    box-shadow: inset 0 0 0 1px var(--hairline-soft);
 
     svg {
       opacity: 1;
@@ -603,11 +609,11 @@ a:hover {
 @keyframes underline {
   0%,
   100% {
-    border-left: 0.12rem solid var(--color-article);
+    border-left: 2px solid var(--green);
   }
 
   50% {
-    border-left: 0.12rem solid transparent;
+    border-left: 2px solid transparent;
   }
 }
 

@@ -168,16 +168,15 @@ defineExpose({
     :class="wrong || (wholeInputAttempt && inputLock && !isWordCorrect) ? 'is-wrong' : ''"
   >
     <!-- 默写模式 -->
-    <div v-if="practiceType === WordPracticeType.Dictation">
+    <div v-if="practiceType === WordPracticeType.Dictation" class="typing-core__dictation-wrap">
       <div
-        class="letter text-align-center w-full inline-block"
+        class="letter typing-core__shown"
         v-opacity:noAnim="!isWordMasked || showWordResult || showFullWord"
       >
         {{ word.word }}
       </div>
       <div
-        class="mt-2 min-w-120 pb-1 dictation"
-        :style="{ minHeight: wordFontSize + 'px' }"
+        class="dictation"
         :class="showWordResult ? (isWordCorrect ? 'right' : 'wrong') : ''"
       >
         <template v-for="i in input">
@@ -199,7 +198,11 @@ defineExpose({
       </template>
       <span class="input" v-else-if="input">{{ input }}</span>
       <span class="wrong" v-if="wrong">{{ wrong }}</span>
-      <span class="letter" v-if="isWordMasked && !showFullWord">
+      <span
+        class="letter"
+        :class="{ 'is-masked': isWordMasked && !showFullWord }"
+        v-if="isWordMasked && !showFullWord"
+      >
         {{
           displayWord
             .split('')
@@ -223,24 +226,99 @@ defineExpose({
 </template>
 
 <style scoped lang="scss">
-.dictation {
-  border-bottom: 2px solid gray;
-}
-
 .typing-core {
   position: relative;
+  display: inline-block;
+  max-width: 100%;
+  font-family: var(--font-en);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  transition: color 0.12s ease;
 
   &.is-wrong {
-    animation: shake 0.82s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    animation: word-shake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+
+  .letter {
+    color: var(--ink);
+
+    &.is-masked {
+      color: var(--ink-faint);
+      letter-spacing: 0.08em;
+      font-weight: 400;
+    }
   }
 
   .input,
   .right {
-    color: rgb(22, 163, 74);
+    color: var(--green);
+    transition: color 0.12s ease;
   }
 
   .wrong {
-    color: rgba(red, 0.6);
+    color: var(--red);
+    transition: color 0.12s ease;
+  }
+}
+
+.typing-core__dictation-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.typing-core__shown {
+  width: 100%;
+}
+
+.dictation {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1px;
+  min-width: min(220px, 80vw);
+  min-height: 1em;
+  padding: 2px 10px 6px;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-en);
+  line-height: 1.15;
+
+  .l {
+    display: inline-block;
+  }
+}
+
+@keyframes word-shake {
+  10%,
+  90% {
+    transform: translate3d(-1px, 0, 0);
+  }
+  20%,
+  80% {
+    transform: translate3d(1.5px, 0, 0);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translate3d(-2.5px, 0, 0);
+  }
+  40%,
+  60% {
+    transform: translate3d(2.5px, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-core.is-wrong {
+    animation: none;
   }
 }
 </style>

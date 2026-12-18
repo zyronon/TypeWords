@@ -35,10 +35,28 @@ function scrollToItem(index: number) {
 defineExpose({ scrollToBottom, scrollToItem })
 </script>
 
+<style scoped lang="scss">
+:deep(.list-item-wrapper) {
+  padding-bottom: 0;
+}
+
+:deep(.common-list-item) {
+  padding: 0;
+  border-bottom: 0;
+}
+</style>
+
 <template>
-  <BaseList ref="listRef" @click="(e: any) => emit('click', e)" :list="list" v-bind="$attrs">
+  <BaseList
+    ref="listRef"
+    gutter="symmetric"
+    @click="(e: any) => emit('click', e)"
+    :list="list"
+    v-bind="$attrs"
+  >
     <template v-slot="{ item, index, active }">
       <WordItem
+        variant="desk"
         :show-translate="showTranslate"
         :disabled="excludeWords.includes(item.word)"
         :show-word="showWord"
@@ -46,6 +64,7 @@ defineExpose({ scrollToBottom, scrollToItem })
         :index="index"
         :active="active"
         :exclude-dict-id="excludeDictId"
+        compact
       />
     </template>
   </BaseList>

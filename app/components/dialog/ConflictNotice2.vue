@@ -22,8 +22,26 @@ useDisableEventListener(model)
     :confirm-button-text="$t('close')"
     @cancel="settingStore.showConflictNotice2 = false"
   >
-    <div class="w-150 center flex-col color-main">
+    <div class="conflict-content">
       <ConflictNoticeText />
     </div>
   </Dialog>
 </template>
+
+<style scoped lang="scss">
+.conflict-content {
+  width: min(560px, calc(100vw - 76px));
+  max-height: 58vh;
+  overflow-y: auto;
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+@media (max-width: 720px) {
+  .conflict-content {
+    width: 100%;
+    max-height: 56dvh;
+  }
+}
+</style>

@@ -35,29 +35,57 @@ defineExpose({ openSoundTab })
 
 <template>
   <Dialog v-model="show" :title="$t('settings')" padding>
-    <div class="setting text-lg w-200 h-[60vh] text-md flex flex-col">
-      <div class="flex flex-1 overflow-hidden">
-        <div class="left">
-          <div class="tabs">
-            <div class="tab" :class="tabIndex === 1 && 'active'" @click="tabIndex = 1" v-if="type === 'word'">
-              <IconFluentTextUnderlineDouble20Regular width="20" />
-              <span>{{ $t('word_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 2 && 'active'" @click="tabIndex = 2" v-if="type === 'article'">
-              <IconFluentBookLetter20Regular width="20" />
-              <span>{{ $t('article_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 0 && 'active'" @click="tabIndex = 0">
-              <IconFluentSettings20Regular width="20" />
-              <span>{{ $t('general_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 3 && 'active'" @click="tabIndex = 3">
-              <IconClarityVolumeUpLine width="20" />
-              <span>音效设置</span>
-            </div>
-          </div>
-        </div>
-        <div class="content">
+    <div class="setting">
+      <div class="setting__layout">
+        <nav class="setting-tabs" role="tablist" :aria-label="$t('settings')">
+          <button
+            v-if="type === 'word'"
+            type="button"
+            role="tab"
+            class="tab"
+            :class="{ active: tabIndex === 1 }"
+            :aria-selected="tabIndex === 1"
+            @click="tabIndex = 1"
+          >
+            <IconFluentTextUnderlineDouble20Regular width="18" aria-hidden="true" />
+            <span>{{ $t('word_settings') }}</span>
+          </button>
+          <button
+            v-if="type === 'article'"
+            type="button"
+            role="tab"
+            class="tab"
+            :class="{ active: tabIndex === 2 }"
+            :aria-selected="tabIndex === 2"
+            @click="tabIndex = 2"
+          >
+            <IconFluentBookLetter20Regular width="18" aria-hidden="true" />
+            <span>{{ $t('article_settings') }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            :class="{ active: tabIndex === 0 }"
+            :aria-selected="tabIndex === 0"
+            @click="tabIndex = 0"
+          >
+            <IconFluentSettings20Regular width="18" aria-hidden="true" />
+            <span>{{ $t('general_settings') }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            :class="{ active: tabIndex === 3 }"
+            :aria-selected="tabIndex === 3"
+            @click="tabIndex = 3"
+          >
+            <IconClarityVolumeUpLine width="18" aria-hidden="true" />
+            <span>{{ $t('sound_settings') }}</span>
+          </button>
+        </nav>
+        <div class="setting__content" role="tabpanel">
           <CommonSetting v-if="tabIndex === 0" />
           <WordSetting v-if="tabIndex === 1" />
           <ArticleSetting v-if="tabIndex === 2" />
@@ -81,51 +109,129 @@ defineExpose({ openSoundTab })
 
 <style scoped lang="scss">
 .setting {
-  .left {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    align-items: center;
-    border-right: 2px solid var(--color-line);
+  width: min(820px, calc(100vw - 80px));
+  height: min(64vh, 580px);
+  color: var(--ink);
+}
 
-    .tabs {
-      padding: 1rem;
-      padding-left: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
-      //color: #0C8CE9;
+.setting__layout {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
 
-      .tab {
-        @apply cursor-pointer flex items-center relative;
-        padding: 0.6rem 0.9rem;
-        border-radius: 0.5rem;
-        width: 8rem;
-        gap: 0.6rem;
-        transition: all 0.5s;
+.setting-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 184px;
+  box-sizing: border-box;
+  padding: 12px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--hairline);
+  background: var(--paper);
+}
 
-        &:hover {
-          background: var(--btn-primary);
-          color: white;
-        }
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
-        &.active {
-          background: var(--btn-primary);
-          color: white;
-        }
-      }
-    }
+  svg {
+    flex-shrink: 0;
+    color: var(--ink-faint);
+    transition: color 0.15s ease;
   }
 
-  .content {
-    flex: 1;
-    height: 100%;
-    overflow: auto;
-    padding: 0 1.6rem;
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
 
-    .line {
-      border-bottom: 1px solid #c4c3c3;
+  &.active {
+    background: var(--green-wash);
+    color: var(--green);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent);
+
+    svg {
+      color: var(--green);
     }
+  }
+}
+
+.setting__content {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding: 4px 24px 20px;
+  background: var(--paper-raised);
+
+  :deep(.line) {
+    border-bottom-color: var(--hairline-soft);
+  }
+}
+
+@media (max-width: 720px) {
+  .setting {
+    width: 100%;
+    height: min(70dvh, 560px);
+  }
+
+  .setting__layout {
+    flex-direction: column;
+  }
+
+  .setting-tabs {
+    flex: 0 0 auto;
+    flex-direction: row;
+    gap: 4px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .tab {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    white-space: nowrap;
+
+  }
+
+  .setting__content {
+    padding: 4px 16px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .tab svg {
+    transition-duration: 0.01ms;
   }
 }
 </style>

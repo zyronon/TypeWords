@@ -21,6 +21,7 @@ const props = withDefaults(
     excludeDictId?: string
     variant?: 'default' | 'desk'
     clickable?: boolean
+    compact?: boolean
   }>(),
   {
     showTranslate: true,
@@ -33,6 +34,7 @@ const props = withDefaults(
     disabled: false,
     variant: 'default',
     clickable: false,
+    compact: false,
   }
 )
 
@@ -60,7 +62,7 @@ function onRowKeydown(e: KeyboardEvent) {
   <div
     v-if="variant === 'desk'"
     class="word-row"
-    :class="{ 'is-active': active, 'is-disabled': disabled, 'is-clickable': clickable }"
+    :class="{ 'is-active': active, 'is-disabled': disabled, 'is-clickable': clickable, 'is-compact': compact }"
     :role="clickable ? 'button' : undefined"
     :tabindex="clickable ? 0 : undefined"
     @click="emit('click', $event)"
@@ -169,7 +171,21 @@ function onRowKeydown(e: KeyboardEvent) {
 
   &.is-active {
     background: var(--green-wash);
-    box-shadow: inset 2px 0 0 var(--green);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent);
+
+    .word-row__word {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .word-row__index {
+      color: var(--green);
+      font-weight: 500;
+    }
+
+    .word-row__phonetic {
+      color: color-mix(in srgb, var(--ink-faint) 82%, var(--green));
+    }
   }
 
   &.is-disabled {
@@ -206,30 +222,40 @@ function onRowKeydown(e: KeyboardEvent) {
 .word-row__title {
   display: flex;
   align-items: baseline;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 2px 8px;
   min-width: 0;
 }
 
 .word-row__word {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-en);
   font-size: 19px;
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: -0.01em;
   color: var(--ink);
-  overflow-wrap: anywhere;
 }
 
 .word-row__phonetic {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.5;
   color: var(--ink-faint);
-  overflow-wrap: anywhere;
 }
 
 .word-row__volume {
+  flex-shrink: 0;
   align-self: center;
   width: 26px !important;
   height: 26px !important;
@@ -260,6 +286,31 @@ function onRowKeydown(e: KeyboardEvent) {
     font-style: italic;
     font-size: 12.5px;
     color: var(--green);
+  }
+}
+
+.word-row.is-compact {
+  .word-row__title {
+    flex-wrap: wrap;
+    row-gap: 1px;
+  }
+
+  .word-row__volume {
+    order: 1;
+  }
+
+  .word-row__phonetic {
+    order: 2;
+    flex: 1 0 100%;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+    font-size: 10.5px;
+    line-height: 1.45;
+  }
+
+  .word-row__actions {
+    margin-top: -2px;
   }
 }
 

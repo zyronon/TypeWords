@@ -503,19 +503,9 @@ onUnmounted(() => {
 
   &.active {
     color: var(--green);
-    background: var(--paper-raised);
-    box-shadow: inset 0 0 0 1px var(--hairline-soft);
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: -10px;
-      top: 10px;
-      bottom: 10px;
-      width: 2px;
-      border-radius: 0 2px 2px 0;
-      background: var(--green);
-    }
+    background: var(--green-wash);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent);
   }
 
   .error-dot {
@@ -785,14 +775,6 @@ onUnmounted(() => {
     :deep(svg) {
       width: 18px;
       height: 18px;
-    }
-
-    &.active {
-      box-shadow: none;
-
-      &::before {
-        display: none;
-      }
     }
 
     .error-dot {

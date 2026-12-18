@@ -87,171 +87,449 @@ const accuracyRate = $computed(() => {
   return Math.round(((statStore.total - statStore.wrong) / statStore.total) * 100)
 })
 
-// 获取鼓励文案
-const encouragementText = $computed(() => {
-  const rate = accuracyRate
-  if (rate >= 95) return '🎉 ' + $t('encouragement_95')
-  if (rate >= 85) return '👍 ' + $t('encouragement_85')
-  if (rate >= 70) return '💪 ' + $t('encouragement_70')
-  return '🌟 ' + $t('encouragement_default')
-})
+const wrongEntries = $computed(() =>
+  Object.entries(practiceData.wrongTimesMap)
+    .filter(([, count]) => Number(count) > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+)
+
+const wrongTotal = $computed(
+  () => Object.values(practiceData.wrongTimesMap).filter(count => Number(count) > 0).length
+)
 </script>
 
 <template>
   <Dialog v-model="model" :close-on-click-bg="false" :header="false" :keyboard="false" :show-close="false">
-    <div class="p-8 pr-3 bg-[var(--bg-card-primary)] min-w-130 rounded-2xl">
-      <!-- Header Section -->
-      <div class="text-center relative">
-        <div
-          class="text-3xl font-bold mb-2 bg-gradient-to-r from-purple-500 to-purple-700 bg-clip-text text-transparent"
-        >
-          <div>🎉 {{ $t('daily_task_complete') }}</div>
+    <div class="result-sheet">
+      <header class="result-head">
+        <h2 class="result-title">{{ $t('daily_task_complete') }}</h2>
+      </header>
+
+      <div class="result-body" v-opacity="!loading">
+        <div class="result-grid">
+          <div class="result-stat">
+            <span class="result-stat__label">{{ $t('study_duration') }}</span>
+            <span class="result-stat__value">{{ msToHourMinute(statStore.spend, true) }}</span>
+          </div>
+          <div class="result-stat">
+            <span class="result-stat__label">{{ $t('accuracy_rate') }}</span>
+            <span class="result-stat__value">{{ accuracyRate }}<small>%</small></span>
+          </div>
+          <div class="result-stat">
+            <span class="result-stat__label">{{ $t('new_words') }}</span>
+            <span class="result-stat__value">{{ statStore.newWordNumber }}</span>
+          </div>
+          <div class="result-stat">
+            <span class="result-stat__label">{{ $t('review') }}</span>
+            <span class="result-stat__value">{{ statStore.reviewWordNumber }}</span>
+          </div>
         </div>
-        <p class="font-medium text-lg">{{ encouragementText }}</p>
+
+        <section v-if="wrongEntries.length" class="result-section">
+          <div class="section-head">
+            <h3>{{ $t('wrong_words') }}</h3>
+            <span class="section-count">{{ wrongTotal }}</span>
+          </div>
+          <div class="wrong-list">
+            <span v-for="item in wrongEntries" :key="item[0]" class="wrong-chip">
+              <span class="wrong-chip__word">{{ item[0] }}</span>
+              <span class="wrong-chip__count">× {{ item[1] }}</span>
+            </span>
+          </div>
+        </section>
+
+        <div class="result-lower">
+          <section class="result-card">
+            <div class="section-head">
+              <h3>{{ $t('weekly_record') }}</h3>
+            </div>
+            <div class="week-grid">
+              <div v-for="(item, i) in list" :key="i" class="week-day" :class="{ 'is-done': item }">
+                <span class="week-day__num">{{ i + 1 }}</span>
+                <span class="week-day__dot" aria-hidden="true"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="result-card">
+            <div class="section-head">
+              <h3>{{ $t('study_progress') }}</h3>
+              <span class="progress-value">{{ studyProgress }}%</span>
+            </div>
+            <Progress :percentage="studyProgress" size="large" :show-text="false" />
+            <div class="progress-meta">
+              <span>{{ $t('learned') }} · {{ store.sdict.lastLearnIndex }}</span>
+              <span>{{ $t('total_words') }} · {{ store.sdict.length }}</span>
+            </div>
+          </section>
+        </div>
+
+        <div class="result-share">
+          <span class="result-share__label">{{ $t('share') }}</span>
+          <ChannelIcons type="horizontal" monochrome />
+        </div>
+
+        <div class="result-actions">
+          <BaseButton
+            type="info"
+            :keyboard="settingStore.shortcutKeyMap[ShortcutKey.RepeatChapter]"
+            @click="options(ShortcutKey.RepeatChapter)"
+          >
+            <IconFluentArrowClockwise20Regular width="17" aria-hidden="true" />
+            {{ $t('relearn') }}
+          </BaseButton>
+          <BaseButton
+            type="primary"
+            :keyboard="settingStore.shortcutKeyMap[ShortcutKey.NextChapter]"
+            @click="options(ShortcutKey.NextChapter)"
+          >
+            <IconFluentPlay20Regular width="17" aria-hidden="true" />
+            {{ studyProgress === 100 ? $t('start_from_beginning') : $t('another_group') }}
+          </BaseButton>
+          <BaseButton type="info" @click="$router.back">
+            <IconFluentHome20Regular width="17" aria-hidden="true" />
+            {{ $t('back_to_home') }}
+          </BaseButton>
+        </div>
       </div>
 
-      <div class="relative">
-        <div class="space-y-4" v-opacity="!loading">
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div class="item">
-              <IconFluentClock20Regular class="text-purple-500" />
-              <div class="text-sm mb-1 font-medium">{{ $t('study_duration') }}</div>
-              <div class="text-xl font-bold">{{ msToHourMinute(statStore.spend, true) }}</div>
-            </div>
-
-            <div class="item">
-              <IconFluentTarget20Regular class="text-purple-500" />
-              <div class="text-sm mb-1 font-medium">{{ $t('accuracy_rate') }}</div>
-              <div class="text-xl font-bold">{{ accuracyRate }}%</div>
-            </div>
-
-            <div class="item">
-              <IconFluentSparkle20Regular class="text-purple-500" />
-              <div class="text-sm mb-1 font-medium">{{ $t('new_words') }}</div>
-              <div class="text-xl font-bold">{{ statStore.newWordNumber }}</div>
-            </div>
-
-            <div class="item">
-              <IconFluentBook20Regular class="text-purple-500" />
-              <div class="text-sm mb-1 font-medium">{{ $t('review') }}</div>
-              <div class="text-xl font-bold">
-                {{ statStore.reviewWordNumber }}
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div class="font-medium text-lg text-center mb-2">错词统计</div>
-            <div class="flex gap-space flex-wrap max-w-150">
-              <span
-                class="bg-[var(--bg-card-secend)] py-1 px-2 rounded-md"
-                v-for="item in Object.entries(practiceData.wrongTimesMap)
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 10)"
-              >
-                {{ item[0] }}
-                {{ item[1] }}次
-              </span>
-            </div>
-          </div>
-
-          <div class="summary-main w-full gap-3 flex">
-            <div class="space-y-6 flex-1">
-              <!-- Weekly Progress -->
-              <div class="bg-[--bg-card-secend] rounded-xl p-2">
-                <div class="text-center mb-4">
-                  <div class="text-xl font-semibold mb-1">{{ $t('weekly_record') }}</div>
-                </div>
-                <div class="flex justify-between gap-4">
-                  <div
-                    v-for="(item, i) in list"
-                    :key="i"
-                    class="flex-1 text-center px-2 py-3 rounded-lg"
-                    :class="item ? 'bg-green-500 text-white shadow-lg' : 'bg-white text-gray-700'"
-                  >
-                    <div class="font-semibold mb-1">{{ i + 1 }}</div>
-                    <div
-                      class="w-2 h-2 rounded-full mx-auto mb-1"
-                      :class="item ? 'bg-white bg-opacity-30' : 'bg-gray-300'"
-                    ></div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Progress Overview -->
-              <div class="bg-[var(--bg-card-secend)] rounded-xl py-2 px-6">
-                <div class="flex justify-between items-center mb-3">
-                  <div class="text-xl font-semibold">{{ $t('study_progress') }}</div>
-                  <div class="text-2xl font-bold text-purple-600">{{ studyProgress }}%</div>
-                </div>
-                <Progress :percentage="studyProgress" size="large" :show-text="false" />
-                <div class="flex justify-between text-sm font-medium mt-4">
-                  <span>{{ $t('learned') }}: {{ store.sdict.lastLearnIndex }}</span>
-                  <span>{{ $t('total_words') }}: {{ store.sdict.length }}</span>
-                </div>
-              </div>
-            </div>
-            <ChannelIcons />
-          </div>
-          <!-- Action Buttons -->
-          <div class="summary-actions flex justify-center flex-wrap">
-            <BaseButton
-              :keyboard="settingStore.shortcutKeyMap[ShortcutKey.RepeatChapter]"
-              @click="options(ShortcutKey.RepeatChapter)"
-            >
-              <div class="center gap-2">
-                <IconFluentArrowClockwise20Regular />
-                {{ $t('relearn') }}
-              </div>
-            </BaseButton>
-            <BaseButton
-              :keyboard="settingStore.shortcutKeyMap[ShortcutKey.NextChapter]"
-              @click="options(ShortcutKey.NextChapter)"
-            >
-              <div class="center gap-2">
-                <IconFluentPlay20Regular />
-                {{ studyProgress === 100 ? $t('start_from_beginning') : $t('another_group') }}
-              </div>
-            </BaseButton>
-            <BaseButton @click="$router.back">
-              <div class="center gap-2">
-                <IconFluentHome20Regular />
-                {{ $t('back_to_home') }}
-              </div>
-            </BaseButton>
-          </div>
-        </div>
-        <div class="h-full w-full center flex-col absolute top-0 left-0 space-y-2" v-if="loading">
-          <IconEosIconsLoading class="text-3xl" />
-          <div>结算中...</div>
-          <div>请耐心等待，刷新页面可能导致数据丢失</div>
-        </div>
+      <div v-if="loading" class="result-loading" role="status" aria-live="polite">
+        <IconEosIconsLoading class="result-loading__icon" width="26" aria-hidden="true" />
+        <div class="result-loading__title">结算中…</div>
+        <div class="result-loading__hint">请耐心等待，刷新页面可能导致数据丢失</div>
       </div>
     </div>
   </Dialog>
 </template>
 <style scoped lang="scss">
-@media (max-width: 768px) {
-  .summary-main {
-    flex-direction: column;
+.result-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 84px));
+  padding: 8px 8px 4px;
+  color: var(--ink);
+}
+
+.result-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 20px;
+  text-align: center;
+}
+
+.result-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.result-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 16px 8px 14px;
+  border-left: 1px solid var(--hairline-soft);
+  text-align: center;
+
+  &:first-child {
+    border-left: 0;
   }
 
-  .summary-actions {
-    flex-direction: column;
-    .base-button {
-      width: 100%;
-      min-height: 48px;
+  &__label {
+    color: var(--ink-faint);
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
+  }
+
+  &__value {
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 26px;
+    font-weight: 500;
+    line-height: 1.2;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+
+    small {
+      margin-left: 2px;
+      color: var(--ink-faint);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 400;
+    }
+  }
+}
+
+.result-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+
+  h3 {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+}
+
+.section-count {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.wrong-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wrong-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: 999px;
+  background: var(--paper);
+  line-height: 1.5;
+
+  &__word {
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 13.5px;
+  }
+
+  &__count {
+    color: var(--ink-faint);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+  }
+}
+
+.result-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 12px;
+}
+
+.result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+}
+
+.week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0 5px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  color: var(--ink-faint);
+
+  &__num {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+
+  &__dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--hairline);
+  }
+
+  &.is-done {
+    border-color: color-mix(in srgb, var(--green) 32%, transparent);
+    background: var(--green-wash);
+    color: var(--green);
+
+    .week-day__dot {
+      background: var(--green);
+    }
+  }
+}
+
+.progress-value {
+  color: var(--green);
+  font-family: var(--font-en);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.result-share {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 30px;
+  padding-top: 2px;
+
+  &__label {
+    color: var(--ink-faint);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+  }
+
+  :deep(.icon-wrapper) {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline-soft);
+  margin-top: 2px;
+  padding-top: 16px;
+}
+
+.result-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--paper-raised) 92%, transparent);
+  backdrop-filter: blur(2px);
+  text-align: center;
+
+  &__icon {
+    color: var(--green);
+    animation: result-spin 0.9s linear infinite;
+  }
+
+  &__title {
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--ink-faint);
+    font-size: 12px;
+  }
+}
+
+@keyframes result-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 720px) {
+  .result-sheet {
+    width: 100%;
+    padding: 0;
+  }
+
+  .result-title {
+    font-size: 22px;
+  }
+
+  .result-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result-stat {
+    border-left: 0;
+    border-top: 1px solid var(--hairline-soft);
+
+    &:nth-child(-n + 2) {
+      border-top: 0;
+    }
+
+    &:nth-child(even) {
+      border-left: 1px solid var(--hairline-soft);
     }
   }
 
-  :deep(.dialog-body) {
-    max-width: 95vw;
+  .result-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .result-actions {
+    flex-direction: column;
+    align-items: stretch;
+
+    :deep(.base-button) {
+      width: 100%;
+      min-height: 44px;
+    }
   }
 }
-</style>
 
-<style scoped>
-.item {
-  @apply bg-[var(--bg-card-secend)] rounded-xl p-2 text-center border border-gray-100;
+@media (prefers-reduced-motion: reduce) {
+  .result-loading__icon {
+    animation: none;
+  }
 }
 </style>

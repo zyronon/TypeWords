@@ -110,11 +110,48 @@ function eventCheck(e) {
 .wrapper {
   width: 50%;
   position: relative;
+  display: flex;
+  justify-content: flex-end;
   text-align: right;
 }
 
 .setting {
   position: relative;
+  display: inline-flex;
+}
+
+.mini-row-title {
+  margin-bottom: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hairline-soft);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: left;
+}
+
+.mini-row {
+  min-height: 42px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--hairline-soft);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.item-title {
+  flex: 1;
+  min-width: 0;
 }
 
 .el-option-row {
@@ -122,9 +159,6 @@ function eventCheck(e) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-
-  .icon-wrapper {
-    transform: translateX(10rem);
-  }
+  gap: 8px;
 }
 </style>

@@ -427,23 +427,21 @@ function play() {
 
 <style scoped lang="scss">
 .wrote {
-  color: grey;
+  color: var(--ink-faint);
 }
+
 .sentence-item {
   position: relative;
-  //color: var(--color-article);
-  font-family: var(--en-article-family);
-  //font-size: 1.6rem;
-  //line-height: 2;
+  color: var(--ink);
+  font-family: var(--font-en);
 
   :deep(.word-space.wait) {
     width: 0.25rem;
   }
 
   &.isPlaying {
-    border-radius: 5px;
-    background: rgba(34, 197, 94, 0.7) !important;
-    //background: rgba(124, 58, 237, 0.1) !important;
+    border-radius: 4px;
+    background: var(--green-wash) !important;
   }
 
   &.isPractice {
@@ -451,13 +449,14 @@ function play() {
       width: 0.6rem;
     }
   }
+
   .sentence {
     word-break: keep-all;
     word-wrap: break-word;
     white-space: pre-wrap;
     transition:
-      color 0.3s ease,
-      opacity 0.3s ease;
+      color 0.2s ease,
+      opacity 0.2s ease;
   }
 
   .wrote,
@@ -472,14 +471,11 @@ function play() {
   }
 
   .hover-show {
-    border-radius: 0.2rem;
-    background: rgba(34, 197, 94, 0.7) !important;
+    border-radius: 3px;
+    background: var(--green-wash) !important;
 
     :deep(.hide) {
       opacity: 1 !important;
-    }
-    :deep(span) {
-      color: black !important;
     }
   }
 
@@ -489,7 +485,7 @@ function play() {
 
   .word-wrap {
     position: relative;
-    transition: background-color 0.3s;
+    transition: background-color 0.15s ease;
     cursor: pointer;
   }
 
@@ -499,15 +495,33 @@ function play() {
     height: 100%;
     left: 0;
     top: 0;
-    border-bottom: 2px solid var(--color-article);
-    //display: none;
-    transform: translateY(-0.2rem);
+    border-bottom: 1px solid var(--ink-faint);
+    transform: translateY(-0.1rem);
+    pointer-events: none;
+  }
+}
+
+/* Reading / display mode: keep word spacing readable and quiet */
+.sentence-item:not(.isPractice) {
+  :deep(.word-space.wait) {
+    opacity: 1 !important;
+    width: 0.26em !important;
+    border-bottom-color: transparent !important;
+
+    &::before,
+    &::after {
+      display: none !important;
+    }
+  }
+
+  :deep(.cursor) {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .typing-sentence-item .sentence,
-  .typing-sentence-item .word-wrap {
+  .sentence-item .sentence,
+  .sentence-item .word-wrap {
     transition-duration: 0.01ms;
   }
 }

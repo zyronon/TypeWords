@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide } from 'vue'
 import { useSettingStore } from '@/core/stores/setting'
-import { Tooltip, Close } from '@/base'
+import { Close } from '@/base'
 import { ShortcutKey } from '@/core/types'
 
 const settingStore = useSettingStore()
@@ -12,18 +12,19 @@ provide(
 )
 </script>
 <template>
-  <Transition name="fade">
-    <div class="panel anim" v-bind="$attrs" v-show="settingStore.showPanel">
-      <header class="flex justify-between items-center py-3 px-space">
-        <div class="color-main">
+  <Transition name="panel-fade">
+    <div class="panel" v-bind="$attrs" v-show="settingStore.showPanel">
+      <header class="panel__head">
+        <div class="panel__title">
           <slot name="title"></slot>
         </div>
         <Close
+          class="panel__close"
           :tooltip="`${$t('close')}(${settingStore.shortcutKeyMap[ShortcutKey.TogglePanel]})`"
           @click="settingStore.showPanel = false"
         />
       </header>
-      <div class="flex-1 overflow-auto">
+      <div class="panel__body">
         <slot></slot>
       </div>
     </div>
@@ -31,50 +32,59 @@ provide(
 </template>
 <style scoped lang="scss">
 .panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
   width: var(--panel-width);
-  background: var(--color-second);
-  @apply shadow-lg flex flex-col h-full rounded-xl;
+  height: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
 }
 
-@media (max-width: 768px) {
-  .panel {
-    width: 90vw;
-    max-width: 400px;
-    max-height: 90vh;
-    height: auto;
-    border-radius: 0.4rem;
-  }
-
-  .panel > div.flex-1 {
-    max-height: calc(90vh - 3.2rem);
-  }
-
-  .panel header {
-    padding: 0.5rem 0.5rem;
-
-    .color-main {
-      font-size: 0.9rem;
-    }
-  }
+.panel__head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 56px;
+  padding: 12px 12px 12px 18px;
+  border-bottom: 1px solid var(--hairline-soft);
+  background: var(--paper-raised);
 }
 
-// 超小屏幕适配
-@media (max-width: 480px) {
-  .panel {
-    width: 95vw;
-    max-height: 94vh;
-  }
+.panel__title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
 
-  .panel > div.flex-1 {
-    max-height: calc(94vh - 3rem);
-  }
+.panel__close {
+  flex-shrink: 0;
+}
 
-  .panel header {
-    padding: 0.3rem 0.3rem;
+.panel__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 
-    .color-main {
-      font-size: 0.8rem;
-    }
-  }
+.panel-fade-enter-active,
+.panel-fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+
+.panel-fade-enter-from,
+.panel-fade-leave-to {
+  opacity: 0;
 }
 </style>
