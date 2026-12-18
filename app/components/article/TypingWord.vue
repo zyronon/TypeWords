@@ -113,11 +113,11 @@ defineRender(() => {
 
 <style scoped lang="scss">
 .input-right {
-  color: var(--color-select-bg);
+  color: var(--green);
 }
 
 .input-wrong {
-  @apply color-red;
+  color: var(--red);
 }
 
 .hide {

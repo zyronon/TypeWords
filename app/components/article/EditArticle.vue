@@ -718,14 +718,14 @@ function minusStartTime(val: Sentence) {
 
 <style scoped lang="scss">
 .content {
-  color: var(--color-article);
+  color: var(--ink);
   height: 100%;
   width: 100%;
   box-sizing: border-box;
   display: flex;
-  gap: var(--space);
-  padding: 0.6rem;
-  padding-left: 0;
+  gap: 20px;
+  padding: 20px 24px;
+  background: var(--paper);
 }
 
 .row {
@@ -741,8 +741,10 @@ function minusStartTime(val: Sentence) {
   }
 
   .title {
-    font-weight: bold;
-    font-size: 1.4rem;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 600;
   }
 
   .article-translate {
@@ -789,14 +791,14 @@ function minusStartTime(val: Sentence) {
       display: flex;
       align-items: center;
       font-size: 1.2rem;
-      color: red;
+      color: var(--red);
     }
 
     .success {
       display: flex;
       align-items: center;
       font-size: 1.2rem;
-      color: #67c23a;
+      color: var(--green);
     }
   }
 }

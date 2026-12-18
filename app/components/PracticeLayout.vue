@@ -146,6 +146,8 @@ withDefaults(
     .panel-wrap {
       position: fixed;
       inset: 0;
+      left: 0 !important;
+      right: 0 !important;
       z-index: 1000;
       display: flex;
       align-items: center;

@@ -921,5 +921,21 @@
 	"example_sentences": "Examples",
 	"share": "Share",
 	"mastered": "Mastered",
-	"spell_the_word": "Spell the word"
+	"spell_the_word": "Spell the word",
+	"today_reading": "Today's Reading",
+	"select_book_title": "Choose a book to read",
+	"select_book": "Choose a book",
+	"last_reading": "Last reading",
+	"days_unit": "days",
+	"delete_selected_books": "Delete all selected books?",
+	"new_book": "New book",
+	"article_unit": "articles",
+	"book_detail": "Book Details",
+	"contents": "Contents",
+	"book_library_title": "Book Library",
+	"search_book_placeholder": "Search title / category",
+	"no_book_found": "No matching books",
+	"back_to_book": "Back to book",
+	"article_complete": "Article complete",
+	"search_article_placeholder": "Search title / number"
 }

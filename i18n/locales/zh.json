@@ -921,5 +921,21 @@
 	"example_sentences": "例句",
 	"share": "分享",
 	"mastered": "已掌握",
-	"spell_the_word": "请输入单词"
+	"spell_the_word": "请输入单词",
+	"today_reading": "今日阅读",
+	"select_book_title": "选择一本想读的书",
+	"select_book": "选择书籍",
+	"last_reading": "上次阅读",
+	"days_unit": "天",
+	"delete_selected_books": "确认删除所有选中书籍？",
+	"new_book": "新建书籍",
+	"article_unit": "篇",
+	"book_detail": "书籍详情",
+	"contents": "目录",
+	"book_library_title": "书籍库",
+	"search_book_placeholder": "搜索书名 / 类别",
+	"no_book_found": "没有相关书籍",
+	"back_to_book": "返回书籍",
+	"article_complete": "本篇完成",
+	"search_article_placeholder": "搜索标题 / 序号"
 }

@@ -233,34 +233,7 @@ function checkCursorPosition(a = sectionIndex, b = sentenceIndex, c = wordIndex)
 }
 
 function checkTranslateLocation() {
-  // console.log('checkTranslateLocation')
-  return new Promise<void>(resolve => {
-    if (isMob) {
-      resolve()
-      return
-    }
-    _nextTick(() => {
-      let articleRect = articleWrapperRef.getBoundingClientRect()
-      props.article.sections.map((v, i) => {
-        v.map((w, j) => {
-          let location = i + '-' + j
-          let wordClassName = `.word${location}`
-          let word = document.querySelector(wordClassName)
-          let wordRect = word.getBoundingClientRect()
-          let translateClassName = `.translate${location}`
-          let translate: HTMLDivElement = document.querySelector(translateClassName)
-
-          translate.style.opacity = '1'
-          translate.style.top = wordRect.top - articleRect.top + 24 + 'px'
-          // @ts-ignore
-          translate.firstChild.style.width = wordRect.left - articleRect.left + 'px'
-          // console.log(word, wordRect.left - articleRect.left)
-          // console.log('word-wordRect', wordRect)
-        })
-      })
-      resolve()
-    }, 300)
-  })
+  return Promise.resolve()
 }
 
 function focusMobileInput() {
@@ -761,30 +734,34 @@ const currentPractice = inject('currentPractice', [])
       @beforeinput="handleMobileBeforeInput"
       @input="handleMobileInput"
     />
-    <header class="md:pt-10 pb-6">
-      <div class="text-center">
-        <span class="text-3xl">{{ store.sbook.lastLearnIndex + 1 }}. </span>
-        <span class="inline-flex items-center gap-1">
+
+    <header class="article-head">
+      <div class="article-title-row">
+        <h2 class="article-title">
           <ClickableEnglishText
-            class="text-3xl"
             :text="props.article?.title ?? ''"
             word=""
             :dictation="false"
             :high-light="false"
           />
-          <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleTitleAudio" />
-        </span>
-        <span class="ml-6 text-2xl" v-if="settingStore.translate">{{ props.article?.titleTranslate }}</span>
+        </h2>
+        <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleTitleAudio" />
       </div>
+      <p class="article-title-translate" v-if="settingStore.translate">{{ props.article?.titleTranslate }}</p>
 
-      <div class="mt-2 text-2xl" v-if="props.article?.question?.text">
-        <div class="inline-flex items-center gap-1 flex-wrap">
-          <span>Question:</span>
-          <ClickableEnglishText :text="props.article?.question?.text" word="" :dictation="false" :high-light="false" />
+      <div class="article-question" v-if="props.article?.question?.text">
+        <div class="article-question__label">{{ $t('question') }}</div>
+        <div class="article-question__text">
+          <ClickableEnglishText
+            :text="props.article?.question?.text"
+            word=""
+            :dictation="false"
+            :high-light="false"
+          />
           <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleQuestionAudio" />
         </div>
-        <div class="text-xl color-translate-second" v-if="settingStore.translate">
-          问题: {{ props.article?.question?.translate }}
+        <div class="article-question__translate" v-if="settingStore.translate">
+          {{ props.article?.question?.translate }}
         </div>
       </div>
     </header>
@@ -796,10 +773,11 @@ const currentPractice = inject('currentPractice', [])
       ref="articleWrapperRef"
     >
       <article>
-        <div class="section" v-for="(section, indexI) in props.article.sections">
-          <span class="sentence" v-for="(sentence, indexJ) in section">
+        <div class="section" v-for="(section, indexI) in props.article.sections" :key="indexI">
+          <span class="sentence" v-for="(sentence, indexJ) in section" :key="indexJ">
             <span
               v-for="(word, indexW) in sentence.words"
+              :key="indexW"
               @contextmenu="e => onContextMenu(e, sentence, indexI, indexJ, indexW)"
               class="word"
               :class="[
@@ -827,7 +805,7 @@ const currentPractice = inject('currentPractice', [])
                     hoverIndex.sentenceIndex === indexJ &&
                     hoverIndex.wordIndex === indexW &&
                     'hover-show',
-                  word.type === PracticeArticleWordType.Number && 'font-family text-xl',
+                  word.type === PracticeArticleWordType.Number && 'font-family',
                 ]"
                 @click.stop="onArticleWordClick($event, word.word)"
               >
@@ -843,15 +821,15 @@ const currentPractice = inject('currentPractice', [])
                 :is-shake="isCurrent(indexI, indexJ, indexW) && isSpace && wrong !== ''"
               />
             </span>
-            <span class="sentence-translate-mobile" v-if="isMob && settingStore.translate && sentence.translate">
-              {{ sentence.translate }}
-            </span>
           </span>
+          <div class="section-translation" v-if="settingStore.translate">
+            <span v-for="(sentence, si) in section" :key="si">{{ sentence.translate }}</span>
+          </div>
         </div>
-        <div class="text-right italic mt-4" v-if="props.article?.quote?.text">
-          <div class="inline-flex items-center gap-1 justify-end flex-wrap">
+
+        <div class="article-quote" v-if="props.article?.quote?.text">
+          <div class="article-quote__text">
             <ClickableEnglishText
-              class="text-2xl"
               :text="props.article.quote.text"
               word=""
               :dictation="false"
@@ -859,119 +837,151 @@ const currentPractice = inject('currentPractice', [])
             />
             <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleQuoteAudio" />
           </div>
-          <div
-            class="text-xl color-translate-second mt-1"
-            v-if="settingStore.translate && props.article.quote.translate"
-          >
+          <div class="article-quote__translate" v-if="settingStore.translate && props.article.quote.translate">
             {{ props.article.quote.translate }}
           </div>
         </div>
       </article>
-      <div class="translate" v-show="settingStore.translate">
-        <template v-for="(v, indexI) in props.article.sections">
-          <div
-            class="row"
-            :class="[
-              `translate${indexI + '-' + indexJ}`,
-              sectionIndex > indexI ? 'wrote' : sectionIndex >= indexI && sentenceIndex > indexJ ? 'wrote' : '',
-            ]"
-            v-for="(item, indexJ) in v"
-          >
-            <span class="space"></span>
-            <Transition name="fade">
-              <span class="text" v-if="item.translate">{{ item.translate }}</span>
-            </Transition>
-          </div>
-        </template>
-      </div>
+
       <div class="cursor" v-if="!isEnd" :style="{ top: cursor.top + 'px', left: cursor.left + 'px' }"></div>
     </div>
 
-    <div class="options flex justify-center" v-if="isEnd">
-      <BaseButton @click="emit('replay')">{{ $t('restart_practice') }} </BaseButton>
-      <BaseButton v-if="store.sbook.lastLearnIndex < store.sbook.articles.length - 1" @click="emit('next')"
-        >{{ $t('next_article') }}
-      </BaseButton>
-    </div>
-
-    <div class="font-family text-base pr-2 mb-50 mt-10" v-if="currentPractice.length && isEnd">
-      <div class="text-2xl font-bold">{{ $t('learning_record') }}</div>
-      <div class="mt-1 mb-3">
-        {{ $t('total_learning_time') }}：{{ msToHourMinute(total(currentPractice, 'spend')) }}
-      </div>
-      <div
-        class="item border border-item border-solid mt-2 p-2 bg-[var(--bg-history)] rounded-md flex justify-between"
-        :class="i === currentPractice.length - 1 && 'color-red!'"
-        v-for="(item, i) in currentPractice"
-      >
-        <span :class="i === currentPractice.length - 1 ? 'color-red' : 'color-gray'"
-          >{{ i === currentPractice.length - 1 ? $t('current') : i + 1 }}.&nbsp;&nbsp;{{
-            _dateFormat(item.startDate)
-          }}</span
-        >
-        <span>{{ msToHourMinute(item.spend) }}</span>
-      </div>
-    </div>
-
-    <template v-if="false">
-      <div class="center">
-        <BaseButton @click="showQuestions = !showQuestions">{{ $t('show_questions') }}</BaseButton>
-      </div>
-      <div class="toggle" v-if="showQuestions">
-        <QuestionForm :questions="article?.questions" :duration="300" :immediateFeedback="false" :randomize="true" />
-      </div>
-    </template>
     <WordLookupPopover />
   </div>
 </template>
 
 <style scoped lang="scss">
-.wrote {
-  color: grey;
-}
-
-$translate-lh: 3.2;
-$article-lh: 2.4;
-
 .typing-article {
-  color: var(--color-article);
-  width: var(--article-width);
-  font-size: 1.6rem;
-  margin-bottom: 20rem;
+  width: 100%;
+  max-width: 100%;
+  font-size: 20px;
+  line-height: 1.9;
+  color: var(--ink);
 
   .mobile-input {
     position: absolute;
+    width: 0;
+    height: 0;
     opacity: 0;
     pointer-events: none;
-    height: 0;
-    width: 0;
+  }
+
+  .article-head {
+    padding: 10px 0 18px;
+    border-bottom: 1px solid var(--hairline-soft);
+    margin-bottom: 20px;
+    text-align: center;
+  }
+
+  .article-title-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .article-title {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .article-title-translate {
+    margin: 6px 0 0;
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  .article-question {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--hairline-soft);
+    border-radius: var(--radius-lg);
+    background: var(--paper-raised);
+    text-align: left;
+    max-width: 100%;
+  }
+
+  .article-question__label {
+    margin-bottom: 2px;
+    color: var(--ink-faint);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .article-question__text {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+
+  .article-question__translate {
+    margin-top: 3px;
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-size: 13.5px;
+    line-height: 1.65;
   }
 
   .article-content {
     position: relative;
+
+    :deep(.word-space.wait.is-idle) {
+      opacity: 1;
+      width: 0.28rem;
+      border-bottom-color: transparent;
+
+      &::before,
+      &::after {
+        opacity: 0;
+      }
+    }
+
+    :deep(.word-space.wait.is-wait) {
+      opacity: 1;
+      width: 0.55rem;
+      border-bottom-color: var(--green);
+
+      &::before,
+      &::after {
+        opacity: 1;
+      }
+    }
   }
 
-  .dictation {
-    .border-bottom {
-      display: inline-block !important;
-    }
-    .translate {
-      color: var(--color-reverse-black);
-    }
+  .wrote {
+    color: var(--ink-faint);
   }
 
-  .tall {
-    article {
-      line-height: $article-lh;
-    }
+  .dictation .border-bottom {
+    display: inline-block !important;
+  }
+
+  .tall article {
+    line-height: 2.1;
   }
 
   article {
+    font-family: var(--font-en);
     word-break: keep-all;
     word-wrap: break-word;
     white-space: pre-wrap;
-    font-family: var(--en-article-family);
-    //@apply bg-green!;
+    color: var(--ink);
 
     .wrote,
     .hover-show {
@@ -985,42 +995,76 @@ $article-lh: 2.4;
     }
 
     .hover-show {
-      border-radius: 0.2rem;
-      @apply bg-green/70!;
-
-      :deep(.hide) {
-        opacity: 1 !important;
-      }
+      border-radius: 4px;
+      background: var(--green-wash);
     }
 
     .section {
-      margin-bottom: 1.5rem;
-
-      .sentence {
-        transition: all 0.3s;
-      }
+      margin-bottom: 22px;
 
       .word {
         display: inline-block;
 
         .word-wrap {
           position: relative;
-          transition: background-color 0.3s;
           cursor: pointer;
+          transition: background-color 0.15s ease;
         }
 
         .border-bottom {
           position: absolute;
-          width: 100%;
-          height: 100%;
           left: 0;
           top: 0;
-          border-bottom: 2px solid var(--color-article);
+          width: 100%;
+          height: 100%;
+          border-bottom: 1px solid var(--ink-faint);
+          transform: translateY(-0.12rem);
           display: none;
-          transform: translateY(-0.2rem);
         }
       }
     }
+  }
+
+  .section-translation {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--paper-sunken) 55%, transparent);
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    line-height: 1.75;
+    text-align: left;
+  }
+
+  .article-quote {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--hairline-soft);
+    text-align: right;
+  }
+
+  .article-quote__text {
+    display: inline-flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 4px;
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 19px;
+    font-style: italic;
+    line-height: 1.5;
+  }
+
+  .article-quote__translate {
+    margin-top: 4px;
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-size: 13.5px;
+    line-height: 1.65;
   }
 
   .translate {
@@ -1028,38 +1072,95 @@ $article-lh: 2.4;
     position: absolute;
     top: 0;
     left: 0;
-    height: 100%;
     width: 100%;
-    font-size: 1.2rem;
-    line-height: $translate-lh;
-    letter-spacing: 0.2rem;
-    font-family: var(--zh-article-family);
-    font-weight: bold;
-    color: #818181;
+    height: 100%;
+    color: var(--ink-faint);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    line-height: 3.4;
+    letter-spacing: 0.02em;
 
     .row {
       position: absolute;
       left: 0;
       width: 100%;
       opacity: 0;
-      transition: all 0.3s;
+      transition: all 0.25s ease;
 
       .space {
-        transition: all 0.3s;
         display: inline-block;
+        width: 8px;
+        transition: all 0.25s ease;
       }
+    }
+  }
+
+  .cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 1.5em;
+    border-left: 2px solid var(--green);
+    animation: article-cursor 1s infinite steps(1, start);
+  }
+
+}
+
+@keyframes article-cursor {
+  50% {
+    border-left-color: transparent;
+  }
+}
+
+@media (max-width: 768px) {
+  .typing-article {
+    font-size: 18px;
+
+    .article-head {
+      padding-top: 4px;
+      text-align: left;
+    }
+
+    .article-title-row {
+      justify-content: flex-start;
+    }
+
+    .article-title {
+      font-size: 23px;
+    }
+
+    .article-title-translate {
+      font-size: 14px;
+    }
+
+    .article-question {
+      display: flex;
+    }
+
+    .tall article {
+      line-height: 1.95;
+    }
+
+    .translate {
+      display: none;
+    }
+
+    .section {
+      margin-bottom: 18px;
     }
   }
 }
 
-.sentence-translate-mobile {
-  display: none;
-}
-
-
-@media (max-width: 768px) {
+@media (prefers-reduced-motion: reduce) {
   .typing-article {
-    max-width: 100%;
+    .cursor {
+      animation: none;
+    }
+
+    .translate .row,
+    .word-wrap {
+      transition-duration: 0.01ms;
+    }
   }
 }
 </style>
