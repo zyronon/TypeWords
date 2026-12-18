@@ -2,9 +2,10 @@ import { ref, unref, type ComputedRef, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Toast } from '@/base'
 import type { Word } from '../types'
-import { getBrowserKey, cancelWordPracticeAudio, usePlayWordAudio, useTTsPlayAudio } from '../hooks/sound'
+import { getBrowserKey, cancelWordPracticeAudio, getTtsLang, usePlayWordAudio, useTTsPlayAudio } from '../hooks/sound'
 import { useSettingStore } from '../stores/setting'
 import { WordPlayTrigger } from '../types/enum'
+import { useBaseStore } from '../stores/base'
 
 export { WordPlayTrigger } from '../types/enum'
 
@@ -25,6 +26,7 @@ export interface WordPracticeAudioOptions {
 
 export function useWordPracticeAudio({ word, volumeIconRef, canSeeSentences }: WordPracticeAudioOptions) {
   const settingStore = useSettingStore()
+  const baseStore = useBaseStore()
   const router = useRouter()
   const playWordAudio = usePlayWordAudio()
   const ttsPlayAudio = useTTsPlayAudio()
@@ -66,6 +68,7 @@ export function useWordPracticeAudio({ word, volumeIconRef, canSeeSentences }: W
       onEnd,
       volume: settingStore.sentenceSoundVolume / 100,
       rate: settingStore.sentenceSoundSpeed,
+      lang: getTtsLang(baseStore.sdict.language),
     })
   }
 

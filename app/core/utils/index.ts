@@ -363,13 +363,33 @@ export async function sleep(time: number) {
 }
 
 export async function _getDictDataByUrl(val: DictResource, type: DictType = DictType.word): Promise<Dict> {
-  // await sleep(2000);
+  if (!val.url?.trim()) {
+    return getDefaultDict({ ...val, words: [], articles: [] })
+  }
+
   let dictResourceUrl = ENV.RESOURCE_URL + `/dicts/${val.language}/word/${val.url}`
   if (type === DictType.article) {
     dictResourceUrl = ENV.RESOURCE_URL + `/dicts/${val.language}/article/${val.url}`
   }
-  let s = await fetch(resourceWrap(dictResourceUrl, val.version)).then(r => r.json())
-  if (s) {
+  let response: Response
+  try {
+    response = await fetch(resourceWrap(dictResourceUrl, val.version))
+  } catch (error) {
+    console.warn(`词典资源加载失败: ${dictResourceUrl}`, error)
+    return getDefaultDict({ ...val, words: [], articles: [] })
+  }
+  if (!response.ok) {
+    console.warn(`词典资源加载失败: ${response.status} ${dictResourceUrl}`)
+    return getDefaultDict({ ...val, words: [], articles: [] })
+  }
+  let s: unknown
+  try {
+    s = await response.json()
+  } catch (error) {
+    console.warn(`词典资源格式无效: ${dictResourceUrl}`, error)
+    return getDefaultDict({ ...val, words: [], articles: [] })
+  }
+  if (Array.isArray(s)) {
     //单词词典有两种类型，用article来判断
     if (type === DictType.article) {
       return getDefaultDict({ ...val, articles: s })
@@ -377,7 +397,7 @@ export async function _getDictDataByUrl(val: DictResource, type: DictType = Dict
       return getDefaultDict({ ...val, words: s })
     }
   }
-  return getDefaultDict()
+  return getDefaultDict({ ...val, words: [], articles: [] })
 }
 
 //从字符串里面转换为Word格式

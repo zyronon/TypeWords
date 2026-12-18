@@ -334,6 +334,8 @@
 	"source_language": "Source language",
 	"target_language": "Target language",
 	"english": "English",
+	"spanish": "Spanish",
+	"catalan": "Catalan",
 	"german": "German",
 	"japanese": "Japanese",
 	"code": "Code",

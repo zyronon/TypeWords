@@ -324,7 +324,7 @@ onMounted(async () => {
     }
   }
 
-  allList = runtimeStore.editDict.words
+  allList = Array.isArray(runtimeStore.editDict.words) ? runtimeStore.editDict.words : []
   tableRef.value.getData()
 })
 
@@ -512,10 +512,10 @@ const dict = $computed(() => runtimeStore.editDict)
 
 //获取本地单词列表
 function getLocalList({ pageNo, pageSize, searchKey }) {
-  let list = allList
-  let total = allList.length
+  let list = Array.isArray(allList) ? allList : []
+  let total = list.length
   if (searchKey.trim()) {
-    list = allList.filter(v => v.word.toLowerCase().includes(searchKey.trim().toLowerCase()))
+    list = list.filter(v => v.word?.toLowerCase().includes(searchKey.trim().toLowerCase()))
     total = list.length
   }
   list = list.slice((pageNo - 1) * pageSize, (pageNo - 1) * pageSize + pageSize)
@@ -529,12 +529,12 @@ async function requestList({ pageNo, pageSize, searchKey }) {
     //如果没数据则请求
     if (!allList.length) {
       let r = await _getDictDataByUrl(dict)
-      allList = r.words
+      allList = Array.isArray(r.words) ? r.words : []
     }
     return getLocalList({ pageNo, pageSize, searchKey })
   } else {
     // 自定义词典
-    allList = dict.words
+    allList = Array.isArray(dict.words) ? dict.words : []
     return getLocalList({ pageNo, pageSize, searchKey })
   }
 }
@@ -632,6 +632,7 @@ defineRender(() => {
                     showMarkIcon={false}
                     excludeDictId={runtimeStore.editDict.id}
                     item={val.item}
+                    language={runtimeStore.editDict.language}
                   >
                     {{
                       prefix: () => val.checkbox(val.item),

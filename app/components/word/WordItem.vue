@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Word } from '@/core/types'
+import type { LanguageType, Word } from '@/core/types'
 import { usePlayWordAudio } from '@/core/hooks/sound.ts'
 import { BaseIcon, VolumeIcon } from '@/base'
 import { useWordOptions } from '@/core/hooks/dict.ts'
@@ -19,6 +19,7 @@ const props = withDefaults(
     active?: boolean
     disabled?: boolean
     excludeDictId?: string
+    language?: LanguageType
   }>(),
   {
     showTranslate: true,
@@ -52,7 +53,7 @@ function openCollectPicker(e: MouseEvent) {
           <span class="text-sm translate-y-0.5 text-gray-500" v-if="index != undefined">{{ index }}.</span>
           <span class="word" :class="!showWord && 'word-shadow'">{{ item.word }}</span>
           <span class="phonetic text-gray" :class="!showWord && 'word-shadow'">{{ item.phonetic0 }}</span>
-          <VolumeIcon class="volume" @click="playWordAudio(item.word)"></VolumeIcon>
+          <VolumeIcon class="volume" @click="playWordAudio(item.word, true, undefined, undefined, language)"></VolumeIcon>
         </div>
         <TranslationList :pos-space="false" :word="item" :showFull="showWord" v-if="showTranslate" />
       </div>

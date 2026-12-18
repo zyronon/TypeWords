@@ -1,7 +1,7 @@
 import type { Article, Sentence } from '../types'
 import { getDefaultArticleWord, getDefaultDict, PracticeArticleWordType } from '../types'
 import { _nextTick, cloneDeep, ensureCustomDictCopy } from '../utils'
-import { usePlayWordAudio, useTTsPlayAudio } from './sound'
+import { getTtsLang, usePlayWordAudio, useTTsPlayAudio } from './sound'
 import { getSentenceAllText, getSentenceAllTranslateText } from './translate'
 import { useBaseStore } from '../stores/base'
 import { useRuntimeStore } from '../stores/runtime'
@@ -431,6 +431,7 @@ export function usePlayArticleTextAudio() {
     ttsPlayAudio(target.text, {
       rate: settingStore.articleSoundSpeed,
       volume: settingStore.articleSoundVolume / 100,
+      lang: getTtsLang(store.sbook.language),
     })
   }
 
