@@ -5,7 +5,7 @@ import { cloneDeep, ensureCustomDictCopy } from '@/core/utils'
 import { onMounted, reactive } from 'vue'
 import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import { useBaseStore } from '@/core/stores/base.ts'
-import { BaseButton, BaseInput, Form, FormItem, Option, Select, Textarea, Toast } from '@/base'
+import { BaseButton, BaseInput, Form, FormItem, Textarea, Toast } from '@/base'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
@@ -109,36 +109,89 @@ onMounted(() => {
 </script>
 
 <template>
-  <div :class="fluid ? 'w-full mt-4' : 'w-120 mt-4'">
-    <Form ref="dictFormRef" :rules="dictRules" :model="dictForm" label-width="8rem">
-      <FormItem :label="$t('name')" prop="name">
-        <BaseInput v-model="dictForm.name" />
-      </FormItem>
-      <FormItem :label="$t('description')">
-        <Textarea v-model="dictForm.description" autosize></Textarea>
-      </FormItem>
-      <FormItem :label="$t('source_language')" v-if="false">
-        <Select v-model="dictForm.language" :placeholder="$t('please_select')">
-          <Option :label="$t('english')" value="en" />
-          <Option :label="$t('german')" value="de" />
-          <Option :label="$t('japanese')" value="ja" />
-          <Option :label="$t('code')" value="code" />
-        </Select>
-      </FormItem>
-      <FormItem :label="$t('target_language')" v-if="false">
-        <Select v-model="dictForm.translateLanguage" :placeholder="$t('please_select')">
-          <Option :label="$t('chinese')" value="zh-CN" />
-          <Option :label="$t('english')" value="en" />
-          <Option :label="$t('german')" value="de" />
-          <Option :label="$t('japanese')" value="ja" />
-        </Select>
-      </FormItem>
-      <div class="center">
-        <base-button type="info" @click="emit('close')">{{ $t('close') }}</base-button>
-        <base-button type="primary" :loading="loading" @click="onSubmit">{{ $t('confirm') }}</base-button>
+  <div class="edit-book" :class="{ 'is-fluid': fluid }">
+    <Form ref="dictFormRef" class="edit-book__form" :rules="dictRules" :model="dictForm" label-width="0">
+      <div class="edit-book__fields">
+        <FormItem :label="$t('name')" prop="name">
+          <BaseInput v-model="dictForm.name" :placeholder="$t('please_enter_name')" :maxlength="20" />
+        </FormItem>
+        <FormItem :label="$t('description')">
+          <Textarea
+            v-model="dictForm.description"
+            :placeholder="$t('enter_description')"
+            :autosize="{ minRows: 4, maxRows: 9 }"
+          />
+        </FormItem>
+      </div>
+      <div class="edit-book__footer">
+        <BaseButton type="info" @click="emit('close')">{{ $t('cancel') }}</BaseButton>
+        <BaseButton type="primary" :loading="loading" @click="onSubmit">{{ $t('confirm') }}</BaseButton>
       </div>
     </Form>
   </div>
 </template>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.edit-book {
+  width: min(30rem, 100%);
+  margin: 0 auto;
+
+  &.is-fluid {
+    width: 100%;
+    margin: 0;
+  }
+}
+
+.edit-book__form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.edit-book__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  :deep(.form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  :deep(.form-item > label) {
+    width: auto !important;
+    margin-top: 0 !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    color: var(--ink-soft);
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  :deep(.form-error) {
+    margin: 4px 0 0;
+    color: var(--red);
+    font-size: 12px;
+  }
+}
+
+.edit-book__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+@media (max-width: 720px) {
+  .edit-book__footer {
+    :deep(.base-button) {
+      min-height: 44px;
+      flex: 1;
+    }
+  }
+}
+</style>

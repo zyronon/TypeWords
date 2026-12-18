@@ -1,111 +1,191 @@
 <script setup lang="ts">
-import {watch} from "vue";
-import type {DictResource} from '@/core/types';
-import DictList from "./DictList.vue";
+import { watch } from 'vue'
+import type { DictResource } from '@/core/types'
+import DictList from './DictList.vue'
 
 const props = defineProps<{
-  category: string,
-  groupByTag: any,
-  selectId: string
+  category: string
+  groupByTag: Record<string, DictResource[]>
+  selectId?: string | number
+  quantifier?: string
 }>()
+
 const emit = defineEmits<{
-  selectDict: [val: { dict: DictResource, index: number }]
-  detail: [],
+  selectDict: [val: { dict: DictResource; index: number }]
+  detail: []
 }>()
+
 const tagList = $computed(() => Object.keys(props.groupByTag))
 let currentTag = $ref(tagList[0])
-let list = $computed(() => {
-  return props.groupByTag[currentTag]
-})
+const list = $computed(() => props.groupByTag[currentTag] ?? [])
 
-watch(() => props.groupByTag, () => {
-  currentTag = tagList[0]
-})
-
+watch(
+  () => props.groupByTag,
+  () => {
+    currentTag = tagList[0]
+  }
+)
 </script>
 
 <template>
-  <div>
-    <div class="flex items-center">
-      <div class="category shrink-0">{{ category }}：</div>
-      <div class="tags">
-        <div class="tag" :class="i === currentTag &&'active'"
-             @click="currentTag = i"
-             v-for="i in Object.keys(groupByTag)">{{ i }}
-        </div>
+  <section class="dict-group">
+    <header class="dict-group__head">
+      <div class="dict-group__title-wrap">
+        <h2 class="dict-group__title">{{ category }}</h2>
+        <span class="dict-group__rule" aria-hidden="true"></span>
       </div>
-    </div>
+      <div v-if="tagList.length > 1" class="dict-tags" role="tablist" :aria-label="category">
+        <button
+          v-for="tag in tagList"
+          :key="tag"
+          type="button"
+          role="tab"
+          class="dict-tag"
+          :class="{ 'is-active': tag === currentTag }"
+          :aria-selected="tag === currentTag"
+          @click="currentTag = tag"
+        >
+          {{ tag }}
+        </button>
+      </div>
+    </header>
 
     <DictList
-        @selectDict="e => emit('selectDict',e)"
-        :list="list"
-        :select-id="selectId"/>
-  </div>
+      variant="rows"
+      :list="list"
+      :select-id="selectId"
+      :quantifier="quantifier"
+      @selectDict="e => emit('selectDict', e)"
+    />
+  </section>
 </template>
 
 <style scoped lang="scss">
+.dict-group {
+  & + .dict-group {
+    margin-top: 40px;
+  }
+}
 
-.tags {
+.dict-group__head {
   display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   flex-wrap: wrap;
-  margin: 1rem 0;
+  gap: 8px 24px;
+  margin-bottom: 12px;
+}
 
-  .tag {
-    color: var(--color-font-1);
-    cursor: pointer;
-    padding: 0.4rem 1rem;
-    border-radius: 2rem;
+.dict-group__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
 
-    &.active {
-      color: var(--color-font-active-1);
-      background: gray;
+.dict-group__title {
+  margin: 0;
+  flex-shrink: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+
+.dict-group__rule {
+  flex: 1;
+  height: 1px;
+  background: var(--hairline-soft);
+}
+
+.dict-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+
+.dict-tag {
+  position: relative;
+  margin: 0;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 0.18s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: transparent;
+    transition: background-color 0.18s ease;
+  }
+
+  &:hover {
+    color: var(--ink);
+  }
+
+  &.is-active {
+    color: var(--ink);
+    font-weight: 500;
+
+    &::after {
+      background: var(--green);
     }
   }
 }
 
+@media (max-width: 720px) {
+  .dict-group {
+    & + .dict-group {
+      margin-top: 32px;
+    }
+  }
 
-@media (max-width: 768px) {
-  .flex.items-center {
-    flex-direction: column;
+  .dict-group__head {
     align-items: flex-start;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
 
-    .category {
-      font-size: 1rem;
-      font-weight: bold;
-    }
+  .dict-group__title-wrap {
+    width: 100%;
+  }
 
-    .tags {
-      margin: 0.5rem 0;
-      gap: 0.3rem;
+  .dict-group__title {
+    font-size: 18px;
+  }
 
-      .tag {
-        padding: 0.3rem 0.8rem;
-        font-size: 0.9rem;
-        min-height: 44px;
-        min-width: 44px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
+  .dict-tags {
+    gap: 0 16px;
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
     }
   }
-}
 
-// 超小屏幕适配
-@media (max-width: 480px) {
-  .flex.items-center {
-    .category {
-      font-size: 0.9rem;
-    }
-
-    .tags {
-      .tag {
-        padding: 0.2rem 0.6rem;
-        font-size: 0.8rem;
-      }
-    }
+  .dict-tag {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 8px 0;
+    font-size: 12.5px;
   }
 }
-
 </style>

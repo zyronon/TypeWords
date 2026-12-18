@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import BaseInput from './BaseInput.vue'
 
 interface IProps {
@@ -29,6 +29,20 @@ const emit = defineEmits<{
 const internalCurrentPage = ref(props.currentPage)
 const jumpTarget = $ref('')
 const internalPageSize = ref(props.pageSize)
+
+watch(
+  () => props.currentPage,
+  val => {
+    internalCurrentPage.value = Math.max(1, Number(val) || 1)
+  }
+)
+
+watch(
+  () => props.pageSize,
+  val => {
+    internalPageSize.value = Math.max(1, Number(val) || 10)
+  }
+)
 
 // 计算总页数
 const pageCount = computed(() => {
@@ -132,37 +146,60 @@ function next() {
   <div class="pagination" v-if="shouldShow">
     <div class="pagination-container">
       <!-- 总数 -->
-      <span v-if="layout.includes('total')" class="total text-base"> {{ $t('total') }}{{ total }}{{ $t('total_items') }} </span>
+      <span v-if="layout.includes('total')" class="total"> {{ $t('total') }} {{ total }} {{ $t('total_items') }} </span>
       <!-- 上一页 -->
-      <button class="btn-prev" :disabled="internalCurrentPage <= 1" @click="prev">
-        <IconFluentChevronLeft20Filled />
+      <button
+        type="button"
+        class="btn-prev"
+        :aria-label="$t('previous_page')"
+        :title="$t('previous_page')"
+        :disabled="internalCurrentPage <= 1"
+        @click="prev"
+      >
+        <IconFluentChevronLeft20Regular aria-hidden="true" />
       </button>
 
       <!-- 页码 -->
-      <div class="flex items-center">
-        <div class="w-12">
-          <BaseInput v-model="internalCurrentPage" @enter="jumpPage(internalCurrentPage)" class="text-center" />
+      <div class="pagination-pages">
+        <div class="pagination-page-input">
+          <BaseInput
+            v-model="internalCurrentPage"
+            :aria-label="$t('page_or_index')"
+            @enter="jumpPage(internalCurrentPage)"
+          />
         </div>
-        <span class="mx-2">/</span>
-        <span class="text-base">{{ pageCount }}</span>
+        <span class="page-sep">/</span>
+        <span class="page-count">{{ pageCount }}</span>
       </div>
 
       <!-- 下一页 -->
-      <button class="btn-next" :disabled="internalCurrentPage >= pageCount" @click="next">
-        <IconFluentChevronLeft20Filled class="transform-rotate-180" />
+      <button
+        type="button"
+        class="btn-next"
+        :aria-label="$t('next_page')"
+        :title="$t('next_page')"
+        :disabled="internalCurrentPage >= pageCount"
+        @click="next"
+      >
+        <IconFluentChevronRight20Regular aria-hidden="true" />
       </button>
 
       <!-- 每页条数选择器 -->
       <div v-if="layout.includes('sizes')" class="sizes">
-        <select :value="internalPageSize" @change="handleSizeChange(Number($event.target.value))">
+        <select :value="internalPageSize" :aria-label="$t('items_per_page')" @change="handleSizeChange(Number($event.target.value))">
           <option v-for="item in pageSizes" :key="item" :value="item">{{ item }}{{ $t('items_per_page') }}</option>
         </select>
       </div>
 
-      <div class="flex items-center gap-1 ml-2">
-        {{ $t('jump_to') }}
-        <div class="w-15">
-          <BaseInput :placeholder="$t('page_or_index')" v-model="jumpTarget" @enter="jumpToTarget" class="text-center" />
+      <div class="pagination-jump">
+        <span>{{ $t('jump_to') }}</span>
+        <div class="pagination-jump-input">
+          <BaseInput
+            :placeholder="$t('page_or_index')"
+            :aria-label="$t('jump_to')"
+            v-model="jumpTarget"
+            @enter="jumpToTarget"
+          />
         </div>
       </div>
     </div>
@@ -171,80 +208,200 @@ function next() {
 
 <style scoped lang="scss">
 .pagination {
-  white-space: normal;
-  color: var(--color-main-text);
-  font-weight: normal;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   width: 100%;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pagination-container {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+
+.total {
+  margin-right: 4px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.btn-prev,
+.btn-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+
+  &:disabled {
+    opacity: 0.32;
+    cursor: not-allowed;
+  }
+}
+
+.pagination-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 2px;
+}
+
+.pagination-page-input {
+  width: 48px;
+
+  :deep(.base-input) {
+    min-height: 32px;
+    padding: 0 4px;
+    background: var(--paper-raised);
+  }
+
+  :deep(.inner) {
+    height: 30px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+}
+
+.page-sep,
+.page-count {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sizes {
+  select {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    background: var(--paper-raised);
+    color: var(--ink-soft);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+
+    &:hover {
+      border-color: var(--ink-faint);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.pagination-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.pagination-jump-input {
+  width: 66px;
+
+  :deep(.base-input) {
+    min-height: 32px;
+    padding: 0 4px;
+    background: var(--paper-raised);
+  }
+
+  :deep(.inner) {
+    height: 30px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+
+    &::placeholder {
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+    }
+  }
+}
+
+@media (max-width: 720px) {
+  .pagination {
+    justify-content: flex-start;
+  }
 
   .pagination-container {
-    display: flex;
-    align-items: center;
-    font-size: 0.875rem;
-    max-width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    gap: 6px;
   }
 
   .btn-prev,
   .btn-next {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    font-size: 1rem;
-    min-width: 1.9375rem;
-    height: 1.9375rem;
-    border-radius: 0.2rem;
-    cursor: pointer;
-    color: #606266;
-    border: none;
-    padding: 0 0.375rem;
-    margin: 0.25rem 0.25rem;
-    background-color: transparent;
-    transition: all 0.3s;
+    width: 40px;
+    height: 40px;
+  }
 
-    &:disabled {
-      opacity: 0.3;
-      cursor: not-allowed;
+  .pagination-page-input {
+    width: 52px;
+
+    :deep(.base-input) {
+      min-height: 38px;
     }
 
-    &:hover:not(:disabled) {
-      background-color: var(--color-third);
-      color: var(--color-select-bg);
+    :deep(.inner) {
+      height: 36px;
     }
   }
 
-  .sizes {
-    border: 1px solid var(--color-input-border);
-    border-radius: 0.25rem;
-    padding-right: 0.2rem;
-    background-color: var(--color-bg);
-    overflow: hidden;
-
-    select {
-      height: 1.9375rem;
-      padding: 0 0.5rem;
-      font-size: 0.875rem;
-      border: none;
-      background-color: transparent;
-      color: var(--color-main-text);
-
-      &:focus {
-        outline: none;
-        border-color: var(--el-color-primary, #409eff);
-      }
-
-      &:disabled {
-        background-color: #f5f7fa;
-        color: #c0c4cc;
-        cursor: not-allowed;
-      }
-    }
+  .sizes select {
+    height: 38px;
   }
 
-  .total {
-    color: var(--color-main-text);
+  .pagination-jump {
+    margin-left: 0;
+  }
+
+  .pagination-jump-input {
+    width: 74px;
+
+    :deep(.base-input) {
+      min-height: 38px;
+    }
+
+    :deep(.inner) {
+      height: 36px;
+    }
   }
 }
 </style>

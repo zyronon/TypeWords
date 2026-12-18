@@ -578,7 +578,7 @@ function onSelectCalendarDate(dateKey: string) {
 async function goDictDetail(val: DictResource) {
   if (!val.id) return nav('dict-list')
   runtimeStore.editDict = getDefaultDict(val)
-  nav('/dict', {})
+  nav('/dict', { id: String(val.id) })
 }
 
 let isManageDict = $ref(false)
@@ -1099,21 +1099,26 @@ onUnmounted(() => {
             <h2 id="shelf-title" class="section-title">{{ $t('my_dictionaries') }}</h2>
             <div class="section-actions">
               <template v-if="store.sdict.id && store.word.bookList.length > 3">
-                <span v-if="isManageDict && selectIds.length" class="selected-count">
-                  {{ selectIds.length }}
-                </span>
+                <button
+                  type="button"
+                  class="section-action"
+                  :class="{ 'is-active': isManageDict }"
+                  :aria-pressed="isManageDict"
+                  @click="toggleManageDict"
+                >
+                  {{ isManageDict ? $t('cancel') : $t('manage_dict') }}
+                </button>
                 <PopConfirm
-                  v-if="selectIds.length"
+                  v-if="isManageDict && selectIds.length"
                   :title="$t('delete_selected_dicts')"
                   @confirm="handleBatchDel"
                 >
-                  <BaseIcon class="shelf-delete" :title="$t('delete')">
-                    <DeleteIcon />
-                  </BaseIcon>
+                  <button type="button" class="shelf-delete">
+                    <DeleteIcon aria-hidden="true" />
+                    <span>{{ $t('delete') }}</span>
+                    <i>{{ selectIds.length }}</i>
+                  </button>
                 </PopConfirm>
-                <button type="button" class="section-action" @click="toggleManageDict">
-                  {{ isManageDict ? $t('cancel') : $t('manage_dict') }}
-                </button>
               </template>
               <button type="button" class="section-action" @click="nav('/dict', { isAdd: true })">
                 {{ $t('create_personal_dict') }}
@@ -1122,7 +1127,7 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <div class="shelf" :class="{ 'shelf--empty': !store.sdict.id }">
+          <div class="shelf" :class="{ 'shelf--empty': !store.sdict.id, 'is-managing': isManageDict }">
             <template v-if="store.sdict.id">
               <Book
                 v-for="entry in shelfBooks"
@@ -1189,10 +1194,26 @@ onUnmounted(() => {
             {{ sessionRoleLabel(row.sessionRole) }}
           </span>
         </div>
-        <div class="study-day-meta">
-          {{ $t('study_duration') }} {{ msToHourMinute(row.spend) }} · {{ $t('new_words') }} {{ row.new }} ·
-          {{ $t('review') }} {{ row.review }} · {{ $t('wrong_words') }} {{ row.wrong }}
-          <template v-if="row.total"> · {{ $t('total') }} {{ row.total }} {{ $t('word_unit') }}</template>
+        <dl class="study-day-metrics">
+          <div class="study-day-metric">
+            <dt>{{ $t('study_duration') }}</dt>
+            <dd class="study-day-metric__value study-day-metric__value--time">{{ msToHourMinute(row.spend) }}</dd>
+          </div>
+          <div class="study-day-metric">
+            <dt>{{ $t('new_words') }}</dt>
+            <dd class="study-day-metric__value">{{ row.new }}</dd>
+          </div>
+          <div class="study-day-metric">
+            <dt>{{ $t('review') }}</dt>
+            <dd class="study-day-metric__value study-day-metric__value--amber">{{ row.review }}</dd>
+          </div>
+          <div class="study-day-metric">
+            <dt>{{ $t('wrong_words') }}</dt>
+            <dd class="study-day-metric__value study-day-metric__value--red">{{ row.wrong }}</dd>
+          </div>
+        </dl>
+        <div v-if="row.total" class="study-day-total">
+          {{ $t('total') }} {{ row.total }} {{ $t('word_unit') }}
         </div>
       </li>
     </ul>
@@ -1922,28 +1943,59 @@ onUnmounted(() => {
   }
 }
 
-.selected-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--green-wash);
+.section-action.is-active {
   color: var(--green);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 1;
+  font-weight: 500;
 }
 
-.section-actions :deep(.shelf-delete) {
+.shelf-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  height: 28px;
+  margin: 0;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
   color: var(--red);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--red-wash);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-style: normal;
+  }
 
   &:hover {
+    border-color: var(--red);
     background: var(--red-wash);
-    color: var(--red);
   }
+}
+
+.shelf.is-managing :deep(.book-item:not(.is-checkable)) {
+  opacity: 0.5;
 }
 
 .shelf {
@@ -2038,11 +2090,66 @@ onUnmounted(() => {
   }
 }
 
-.study-day-meta {
-  margin-top: 6px;
-  color: var(--ink-soft);
-  font-size: 12.5px;
-  line-height: 1.65;
+.study-day-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+}
+
+.study-day-metric {
+  min-width: 0;
+
+  dt {
+    color: var(--ink-faint);
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  dd {
+    margin: 3px 0 0;
+  }
+
+  &__value {
+    font-family: var(--font-en);
+    font-size: 20px;
+    line-height: 1.15;
+    color: var(--ink);
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+
+    &--time {
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.65;
+    }
+
+    &--amber {
+      color: var(--amber);
+    }
+
+    &--red {
+      color: var(--red);
+    }
+  }
+}
+
+.study-day-total {
+  margin-top: 8px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-align: right;
 }
 
 /* ───────── Loading skeleton ───────── */
@@ -2287,6 +2394,11 @@ onUnmounted(() => {
 
   .section-action {
     min-height: 44px;
+  }
+
+  .shelf-delete {
+    height: 40px;
+    padding: 0 10px;
   }
 
   .shelf {

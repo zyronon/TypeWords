@@ -19,6 +19,8 @@ const props = withDefaults(
     active?: boolean
     disabled?: boolean
     excludeDictId?: string
+    variant?: 'default' | 'desk'
+    clickable?: boolean
   }>(),
   {
     showTranslate: true,
@@ -29,8 +31,14 @@ const props = withDefaults(
     showMarkIcon: true,
     active: false,
     disabled: false,
+    variant: 'default',
+    clickable: false,
   }
 )
+
+const emit = defineEmits<{
+  click: [event: MouseEvent | KeyboardEvent]
+}>()
 
 const playWordAudio = usePlayWordAudio()
 
@@ -41,10 +49,66 @@ function openCollectPicker(e: MouseEvent) {
     excludeDictId: props.excludeDictId || undefined,
   })
 }
+
+function onRowKeydown(e: KeyboardEvent) {
+  if (!props.clickable || e.target !== e.currentTarget) return
+  emit('click', e)
+}
 </script>
 
 <template>
-  <div class="common-list-item" :class="{ active, disabled }">
+  <div
+    v-if="variant === 'desk'"
+    class="word-row"
+    :class="{ 'is-active': active, 'is-disabled': disabled, 'is-clickable': clickable }"
+    :role="clickable ? 'button' : undefined"
+    :tabindex="clickable ? 0 : undefined"
+    @click="emit('click', $event)"
+    @keydown.enter.prevent="onRowKeydown"
+    @keydown.space.prevent="onRowKeydown"
+  >
+    <div class="word-row__lead">
+      <slot name="prefix" :item="item"></slot>
+      <span v-if="index !== undefined" class="word-row__index">{{ index }}</span>
+      <div class="word-row__body">
+        <div class="word-row__title">
+          <span class="word-row__word" :class="!showWord && 'word-shadow'">{{ item.word }}</span>
+          <span v-if="item.phonetic0" class="word-row__phonetic" :class="!showWord && 'word-shadow'">
+            {{ item.phonetic0 }}
+          </span>
+          <VolumeIcon class="word-row__volume" :title="$t('word_pronunciation')" @click="playWordAudio(item.word)" />
+        </div>
+        <div v-if="showTranslate" class="word-row__trans">
+          <TranslationList :pos-space="false" :word="item" :showFull="showWord" />
+        </div>
+      </div>
+    </div>
+
+    <div v-if="showOption" class="word-row__actions" @click.stop>
+      <slot name="suffix" :item="item"></slot>
+      <BaseIcon
+        v-if="showCollectIcon"
+        :class="!isWordCollect(item) ? 'collect' : 'fill'"
+        @click.stop="toggleWordCollect(item)"
+        :title="!isWordCollect(item) ? $t('collect') : $t('uncollect')"
+      >
+        <IconFluentStar16Regular v-if="!isWordCollect(item)" />
+        <IconFluentStar16Filled v-else />
+      </BaseIcon>
+
+      <BaseIcon
+        v-if="showMarkIcon"
+        :class="!isWordSimple(item) ? 'collect' : 'fill'"
+        @click.stop="toggleWordSimple(item)"
+        :title="!isWordSimple(item) ? $t('mark_mastered') : $t('unmark_mastered')"
+      >
+        <IconFluentCheckmarkCircle16Regular v-if="!isWordSimple(item)" />
+        <IconFluentCheckmarkCircle16Filled v-else />
+      </BaseIcon>
+    </div>
+  </div>
+
+  <div v-else class="common-list-item" :class="{ active, disabled }">
     <div class="left">
       <slot name="prefix" :item="item"></slot>
       <div class="title-wrapper">
@@ -82,4 +146,148 @@ function openCollectPicker(e: MouseEvent) {
   </div>
 </template>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.word-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 10px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  transition: background-color 0.15s ease;
+
+  &.is-clickable {
+    cursor: pointer;
+  }
+
+  &.is-clickable:hover {
+    background: var(--paper-sunken);
+  }
+
+  &.is-active {
+    background: var(--green-wash);
+    box-shadow: inset 2px 0 0 var(--green);
+  }
+
+  &.is-disabled {
+    opacity: 0.5;
+  }
+}
+
+.word-row__lead {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.word-row__index {
+  flex: 0 0 28px;
+  padding-top: 3px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.word-row__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.word-row__title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.word-row__word {
+  font-family: var(--font-en);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.word-row__phonetic {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+  overflow-wrap: anywhere;
+}
+
+.word-row__volume {
+  align-self: center;
+  width: 26px !important;
+  height: 26px !important;
+  margin-left: -2px;
+  color: var(--ink-faint);
+
+  :deep(svg) {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.word-row__trans {
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  :deep(.pos) {
+    min-width: auto;
+    padding-right: 4px;
+    font-family: var(--font-en);
+    font-style: italic;
+    font-size: 12.5px;
+    color: var(--green);
+  }
+}
+
+.word-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+
+  :deep(.icon-wrapper) {
+    width: 30px;
+    height: 30px;
+  }
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+  .word-row {
+    padding: 10px 6px;
+  }
+
+  .word-row__actions :deep(.icon-wrapper) {
+    width: 40px;
+    height: 40px;
+  }
+}
+</style>

@@ -524,12 +524,14 @@ async function cancel() {
     }
 
     .modal-close {
-      top: 10px;
-      right: 10px;
+      top: 6px;
+      right: 6px;
+      width: 44px;
+      height: 44px;
     }
 
     .modal-header {
-      padding: 18px 52px 0 18px;
+      padding: 18px 56px 0 18px;
     }
 
     .modal-body {
@@ -538,6 +540,10 @@ async function cancel() {
 
     .modal-footer {
       padding: 2px 18px calc(16px + env(safe-area-inset-bottom, 0px));
+
+      .footer-right :deep(.base-button) {
+        min-height: 44px;
+      }
     }
   }
 }

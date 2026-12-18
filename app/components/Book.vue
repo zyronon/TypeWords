@@ -3,6 +3,7 @@ import type { Dict } from '@/core/types'
 import { Checkbox } from '@/base'
 import { withAppBaseURL } from '@/core/utils/base-url'
 import { useBaseStore } from '@/core/stores/base.ts'
+import { getBookCoverLabel, getBookCoverTone, getBookProgress, isSameBookIdentity } from '@/core/utils/book-cover.ts'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -35,23 +36,12 @@ const store = useBaseStore()
 const isActive = computed(() => {
   const item = props.item
   if (!item?.id) return false
-  const itemIds = [item.id, item.enName].filter(Boolean).map(String)
-  const matches = (current?: Partial<Dict> | null) => {
-    if (!current?.id) return false
-    return [current.id, current.enName].filter(Boolean).some(value => itemIds.includes(String(value)))
-  }
   const wordCurrent = store.word.studyIndex >= 0 ? store.sdict : null
   const articleCurrent = store.article.studyIndex >= 0 ? store.sbook : null
-  return matches(wordCurrent) || matches(articleCurrent)
+  return isSameBookIdentity(item, wordCurrent) || isSameBookIdentity(item, articleCurrent)
 })
 
-const progress = computed(() => {
-  const total = Number(props.item?.length) || 0
-  if (total <= 0) return 0
-  if (props.item?.complete) return 100
-  const value = Number((((Number(props.item?.lastLearnIndex) || 0) / total) * 100).toFixed())
-  return Math.min(100, Math.max(0, value))
-})
+const progress = computed(() => getBookProgress(props.item))
 
 const progressLabel = computed(() => {
   if (props.item?.complete || (progress.value >= 100 && !!props.item?.length)) return t('completed_label')
@@ -62,42 +52,9 @@ const coverSrc = computed(() => {
   return props.item?.cover ? withAppBaseURL(props.item.cover) : ''
 })
 
-const coverTone = computed(() => {
-  if (isActive.value) return 'sage'
-  const item = props.item
-  const systemTone: Record<string, string> = {
-    wordCollect: 'ochre',
-    wordWrong: 'clay',
-    wordKnown: 'slate',
-    articleCollect: 'slate',
-  }
-  const identity = String(item?.enName ?? item?.id ?? '')
-  if (systemTone[identity]) return systemTone[identity]
-  const keys = ['ochre', 'slate', 'clay', 'neutral', 'sage'] as const
-  const seed = String(item?.id ?? item?.enName ?? item?.name ?? '')
-  let hash = 0
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
-  }
-  return keys[hash % keys.length]
-})
+const coverTone = computed(() => getBookCoverTone(props.item, isActive.value))
 
-const coverLabel = computed(() => {
-  const item = props.item
-  if (!item) return 'WORDS'
-  const systemLabels: Record<string, string> = {
-    wordCollect: 'COLLECT',
-    wordWrong: 'WRONG',
-    wordKnown: 'KNOWN',
-    articleCollect: 'SAVED',
-  }
-  const systemIdentity = String(item.enName ?? item.id ?? '')
-  if (systemLabels[systemIdentity]) return systemLabels[systemIdentity]
-  if (item.system) return 'SELF'
-  if (item.custom) return 'CUSTOM'
-  const raw = item.enName || item.category || ''
-  return raw.toUpperCase().replace(/[-_]+/g, ' ').slice(0, 10) || 'WORDS'
-})
+const coverLabel = computed(() => getBookCoverLabel(props.item))
 
 const coverAriaLabel = computed(() => {
   const item = props.item
