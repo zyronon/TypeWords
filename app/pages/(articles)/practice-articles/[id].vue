@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BaseIcon, Toast, Tooltip } from '@/base'
+import { BaseButton, BaseIcon, Dialog, Toast, Tooltip } from '@/base'
 import ConflictNotice from '@/components/dialog/ConflictNotice.vue'
 import ArticleList from '@/components/list/ArticleList.vue'
 import Panel from '@/components/Panel.vue'
@@ -50,6 +50,7 @@ let articleData = $ref({
 let showEditArticle = $ref(false)
 let typingArticleRef = $ref<any>()
 let showConflictNotice = $ref(false)
+let showResult = $ref(false)
 let loading = $ref<boolean>(false)
 let allWrongWords = new Set()
 let editArticle = $ref<Article>(getDefaultArticle())
@@ -129,6 +130,9 @@ async function init() {
       articleData.list = cloneDeep(store.sbook.articles)
       getCurrentPractice()
       loading = false
+      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        settingStore.showPanel = false
+      }
     } else {
       router.push('/articles')
     }
@@ -139,7 +143,7 @@ async function init() {
 
 const initAudio = () => {
   _nextTick(() => {
-    if (import.meta.server) return
+    if (import.meta.server || !audioRef) return
     audioRef.volume = settingStore.articleSoundVolume / 100
     audioRef.playbackRate = settingStore.articleSoundSpeed
   })
@@ -237,6 +241,7 @@ const onvisibilitychange = async () => {
 }
 
 function setArticle(val: Article) {
+  showResult = false
   statStore.wrong = 0
   statStore.total = 0
   statStore.startDate = Date.now()
@@ -291,10 +296,11 @@ async function complete() {
   window.umami?.track('endStudyArticle', reportData)
 
   if (store.sbook.lastLearnIndex >= store.sbook.length - 1) {
-    store.sdict.complete = true
+    store.sbook.complete = true
   }
   store.sbook.statistics.push(data as any)
 
+  showResult = true
   //重置
   statStore.wrong = 0
   statStore.startDate = Date.now()
@@ -439,29 +445,86 @@ const currentPractice = computed(() => {
   return []
 })
 
+const accuracyRate = computed(() => {
+  if (!statStore.total) return 100
+  return Math.max(0, Math.round(((statStore.total - statStore.wrong) / statStore.total) * 100))
+})
+
+const bookProgressPercent = computed(() => {
+  const totalCount = articleData.list.length || store.sbook.length || 0
+  if (!totalCount) return 0
+  return Math.min(100, Math.round(((store.sbook.lastLearnIndex + 1) / totalCount) * 100))
+})
+
+const hasNextArticle = computed(() => store.sbook.lastLearnIndex < articleData.list.length - 1)
+
+function replayArticle() {
+  showResult = false
+  setArticle(articleData.article)
+}
+
+function nextFromResult() {
+  showResult = false
+  next()
+}
+
+function backToBook() {
+  showResult = false
+  router.push('/book/' + store.sbook.id)
+}
+
 provide('currentPractice', currentPractice)
 </script>
 <template>
-  <PracticeLayout v-loading="loading" panelLeft="var(--article-panel-margin-left)">
+  <PracticeLayout v-loading="loading" panelLeft="var(--article-panel-margin-left)" variant="words">
     <template v-slot:practice>
-      <TypingArticle
-        ref="typingArticleRef"
-        @wrong="wrong"
-        @next="next"
-        @nextWord="nextWord"
-        @play="play2"
-        @play-article-text-audio="playArticleHeadAudio"
-        @replay="setArticle(articleData.article)"
-        @complete="complete"
-        :article="articleData.article"
-      />
+      <div class="practice-article">
+        <header class="practice-top">
+          <div class="practice-top__left">
+            <button
+              type="button"
+              class="top-back"
+              :aria-label="$t('back_to_book')"
+              :title="$t('back_to_book')"
+              @click="backToBook"
+            >
+              <IconFluentArrowLeft16Regular width="18" aria-hidden="true" />
+            </button>
+            <div class="practice-title">
+              <span class="practice-title__eyebrow">{{ store.sbook.name }}</span>
+              <span class="practice-title__name">{{ articleData.article.title || store.sbook.name }}</span>
+            </div>
+          </div>
+          <div class="practice-top__meta">
+            <span class="practice-count">{{ store.sbook.lastLearnIndex + 1 }}<i>/</i>{{ articleData.list.length }}</span>
+          </div>
+        </header>
+
+        <div class="article-stage">
+          <TypingArticle
+            ref="typingArticleRef"
+            @wrong="wrong"
+            @next="next"
+            @nextWord="nextWord"
+            @play="play2"
+            @play-article-text-audio="playArticleHeadAudio"
+            @replay="setArticle(articleData.article)"
+            @complete="complete"
+            :article="articleData.article"
+          />
+        </div>
+      </div>
     </template>
+
     <template v-slot:panel>
-      <Panel :style="{ width: 'var(--article-panel-width)' }">
+      <Panel>
         <template v-slot:title>
-          <span>{{ store.sbook.name }} ({{ store.sbook.lastLearnIndex + 1 }} / {{ articleData.list.length }})</span>
+          <div class="panel-head">
+            <span class="panel-name">{{ store.sbook.name }}</span>
+            <span class="panel-count">{{ articleData.list.length }}</span>
+          </div>
         </template>
-        <div class="panel-page-item pl-4">
+        <div class="panel-page-item">
           <ArticleList
             :isActive="settingStore.showPanel"
             :static="false"
@@ -469,105 +532,108 @@ provide('currentPractice', currentPractice)
             @click="changeArticle"
             :active-id="articleData.article.id ?? ''"
             :list="articleData.list"
-          >
-          </ArticleList>
+          />
         </div>
       </Panel>
     </template>
+
     <template v-slot:footer>
-      <div class="footer pb-3">
-        <div class="center h-10">
-          <Tooltip
-            :title="`${settingStore.showToolbar ? $t('collapse') : $t('expand')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
-          >
-            <IconFluentChevronLeft20Filled
-              @click="settingStore.showToolbar = !settingStore.showToolbar"
-              :class="!settingStore.showToolbar && 'down'"
-              color="#999"
-              class="arrow"
-            />
-          </Tooltip>
-        </div>
-        <div class="bottom">
-          <div class="flex justify-between items-center gap-2">
-            <div class="stat">
-              <div class="row">
-                <div class="num">{{ currentPractice.length }}次/{{ msToMinute(total(currentPractice, 'spend')) }}</div>
-                <div class="line"></div>
-                <div class="name">记录</div>
-              </div>
-              <div class="row">
-                <!--                <div class="num">{{statStore.spend }}分钟</div>-->
-                <div class="num">{{ Math.floor(statStore.spend / 1000 / 60) }}分钟</div>
-                <div class="line"></div>
-                <div class="name">时间</div>
-              </div>
-              <div class="row">
-                <div class="num center gap-1">
-                  {{ statStore.total }}
-                  <Tooltip>
-                    <IconFluentQuestionCircle20Regular width="18" />
-                    <template #reference>
-                      <div>
-                        统计词数{{ settingStore.ignoreSimpleWord ? '不包含' : '包含' }}简单词，不包含已掌握
-                        <div>简单词可在设置 -> 练习设置 -> 简单词过滤中修改</div>
-                      </div>
-                    </template>
-                  </Tooltip>
+      <div class="article-footer" :class="{ 'is-collapsed': !settingStore.showToolbar }">
+        <div v-if="settingStore.showToolbar" class="article-ledger">
+          <div class="ledger-progress">
+            <span class="ledger-status">{{ store.sbook.name }} · {{ articleData.article.title }}</span>
+            <div class="ledger-track" role="progressbar" :aria-valuenow="bookProgressPercent" aria-valuemin="0" aria-valuemax="100">
+              <i :style="{ width: bookProgressPercent + '%' }"></i>
+            </div>
+            <BaseIcon
+              class="collapse-btn"
+              :title="`${$t('collapse')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
+              @click="settingStore.showToolbar = false"
+            >
+              <IconFluentChevronDown20Regular aria-hidden="true" />
+            </BaseIcon>
+          </div>
+
+          <div class="ledger-body">
+            <div class="ledger-stats">
+              <div class="ledger-stat">
+                <div class="ledger-stat__value">
+                  {{ currentPractice.length }}<small>次</small>
                 </div>
-                <div class="line"></div>
-                <div class="name">单词总数</div>
+                <div class="ledger-stat__label">
+                  {{ $t('record') }} · {{ msToMinute(total(currentPractice, 'spend')) }} {{ $t('minutes') }}
+                </div>
+              </div>
+              <div class="ledger-stat">
+                <div class="ledger-stat__value">
+                  {{ Math.floor(statStore.spend / 1000 / 60) }}<small>{{ $t('minutes') }}</small>
+                </div>
+                <div class="ledger-stat__label">{{ $t('time') }}</div>
+              </div>
+              <div class="ledger-stat">
+                <div class="ledger-stat__value">
+                  {{ statStore.total }}<small>{{ $t('word_unit') }}</small>
+                </div>
+                <div class="ledger-stat__label">{{ $t('total_words') }}</div>
               </div>
             </div>
-            <ArticleAudio
-              ref="audioRef"
-              :article="articleData.article"
-              @update-speed="handleSpeedUpdate"
-              @update-volume="handleVolumeUpdate"
-            ></ArticleAudio>
-            <div class="flex flex-col items-center justify-center gap-1">
-              <div class="flex gap-2 center">
-                <SettingDialog type="article" />
 
+            <div class="ledger-tools">
+              <div class="toolbar-icons" id="toolbar-icons">
+                <SettingDialog type="article" />
+                <ArticleAudio
+                  ref="audioRef"
+                  class="footer-audio"
+                  :article="articleData.article"
+                  @update-speed="handleSpeedUpdate"
+                  @update-volume="handleVolumeUpdate"
+                />
                 <BaseIcon :title="`下一句(${settingStore.shortcutKeyMap[ShortcutKey.Next]})`" @click="skip">
-                  <IconFluentArrowBounce20Regular class="transform-rotate-180" />
+                  <IconFluentArrowRight16Regular aria-hidden="true" />
                 </BaseIcon>
                 <BaseIcon
                   :title="`播放当前句子(${settingStore.shortcutKeyMap[ShortcutKey.PlayWordPronunciation]})`"
                   @click="play"
                 >
-                  <IconFluentReplay20Regular />
+                  <IconFluentReplay20Regular aria-hidden="true" />
                 </BaseIcon>
                 <BaseIcon
+                  :class="{ 'is-on': settingStore.dictation }"
                   @click="settingStore.dictation = !settingStore.dictation"
                   :title="`开关默写模式(${settingStore.shortcutKeyMap[ShortcutKey.ToggleDictation]})`"
                 >
-                  <IconFluentEyeOff16Regular v-if="settingStore.dictation" />
-                  <IconFluentEye16Regular v-else />
+                  <IconFluentEyeOff16Regular v-if="settingStore.dictation" aria-hidden="true" />
+                  <IconFluentEye16Regular v-else aria-hidden="true" />
                 </BaseIcon>
-
                 <BaseIcon
+                  :class="{ 'is-on': settingStore.translate }"
                   :title="`开关释义显示(${settingStore.shortcutKeyMap[ShortcutKey.ToggleShowTranslate]})`"
                   @click="settingStore.translate = !settingStore.translate"
                 >
-                  <IconPhTranslate v-if="settingStore.translate" />
-                  <IconFluentTranslateOff16Regular v-else />
+                  <IconPhTranslate v-if="settingStore.translate" aria-hidden="true" />
+                  <IconFluentTranslateOff16Regular v-else aria-hidden="true" />
                 </BaseIcon>
-
-                <!--              <BaseIcon-->
-                <!--                  :title="`编辑(${settingStore.shortcutKeyMap[ShortcutKey.EditArticle]})`"-->
-                <!--                  icon="tabler:edit"-->
-                <!--                  @click="emitter.emit(ShortcutKey.EditArticle)"-->
-                <!--              />-->
                 <BaseIcon
+                  :class="{ 'is-on': settingStore.showPanel }"
                   @click="settingStore.showPanel = !settingStore.showPanel"
                   :title="`面板(${settingStore.shortcutKeyMap[ShortcutKey.TogglePanel]})`"
                 >
-                  <IconFluentTextListAbcUppercaseLtr20Regular />
+                  <IconFluentTextListAbcUppercaseLtr20Regular aria-hidden="true" />
                 </BaseIcon>
               </div>
             </div>
           </div>
+        </div>
+
+        <div v-else class="footer-collapsed">
+          <div class="ledger-track"><i :style="{ width: bookProgressPercent + '%' }"></i></div>
+          <BaseIcon
+            class="collapse-btn"
+            :title="`${$t('expand')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
+            @click="settingStore.showToolbar = true"
+          >
+            <IconFluentChevronUp20Regular aria-hidden="true" />
+          </BaseIcon>
         </div>
       </div>
     </template>
@@ -575,148 +641,499 @@ provide('currentPractice', currentPractice)
 
   <EditSingleArticleModal v-model="showEditArticle" :article="editArticle" @save="saveArticle" />
 
+  <Dialog v-model="showResult" :close-on-click-bg="false" :header="false" :keyboard="false" :show-close="false">
+    <div class="result-sheet">
+      <header class="result-head">
+        <h2 class="result-title">{{ $t('article_complete') }}</h2>
+        <p class="result-article">{{ articleData.article.title }}</p>
+      </header>
+      <div class="result-stats">
+        <div class="result-stat">
+          <span class="result-stat__label">{{ $t('study_duration') }}</span>
+          <span class="result-stat__value">{{ msToMinute(statStore.spend) }}</span>
+        </div>
+        <div class="result-stat">
+          <span class="result-stat__label">{{ $t('accuracy_rate') }}</span>
+          <span class="result-stat__value">{{ accuracyRate }}<small>%</small></span>
+        </div>
+        <div class="result-stat">
+          <span class="result-stat__label">{{ $t('total_words') }}</span>
+          <span class="result-stat__value">{{ statStore.total }}</span>
+        </div>
+      </div>
+      <div class="result-actions">
+        <BaseButton type="info" @click="replayArticle">{{ $t('restart_practice') }}</BaseButton>
+        <BaseButton v-if="hasNextArticle" type="primary" @click="nextFromResult">{{ $t('next_article') }}</BaseButton>
+        <BaseButton v-else type="primary" @click="replayArticle">{{ $t('restart_practice') }}</BaseButton>
+        <BaseButton type="info" @click="backToBook">{{ $t('back_to_book') }}</BaseButton>
+      </div>
+    </div>
+  </Dialog>
+
   <ConflictNotice v-if="showConflictNotice" />
 </template>
 
 <style scoped lang="scss">
-.footer {
-  width: var(--article-toolbar-width);
-  @apply bg-primary;
+.practice-article {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100%;
+  padding: 0 28px 188px;
+  color: var(--ink);
+}
 
-  .bottom {
-    @apply relative w-full box-border rounded-lg bg-second shadow-lg z-2;
-    padding: 0.5rem var(--space);
-    border: 1px solid var(--color-item-border);
+.practice-top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  min-height: 64px;
+  margin: 0 -28px;
+  padding: 10px 26px 10px 22px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
 
-    .stat {
-      margin-top: 0.5rem;
-      display: flex;
-      justify-content: space-around;
-      gap: var(--stat-gap);
+.practice-top__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 
-      .row {
-        @apply flex flex-col items-center gap-1 text-gray-500;
+.top-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
 
-        .num,
-        .name {
-          word-break: keep-all;
-          padding: 0 0.4rem;
-        }
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+}
 
-        .line {
-          height: 1px;
-          width: 100%;
-          background: var(--color-sub-gray);
-        }
-      }
+.practice-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.practice-title__eyebrow {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.practice-title__name {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.practice-count {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  i {
+    margin: 0 3px;
+    color: var(--ink-faint);
+    font-style: normal;
+  }
+}
+
+.article-stage {
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding-top: 4px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.panel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-count {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.article-footer {
+  width: 100%;
+  color: var(--ink);
+}
+
+.article-ledger {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px 10px 18px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
+}
+
+.ledger-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.ledger-status {
+  flex: 0 1 auto;
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+}
+
+.ledger-track {
+  flex: 1;
+  min-width: 24px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--paper-sunken);
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--green);
+    transition: width 0.3s ease;
+  }
+}
+
+.collapse-btn {
+  flex-shrink: 0;
+  width: 28px !important;
+  height: 28px !important;
+  margin-right: -4px;
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.ledger-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.ledger-stats {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  min-width: 0;
+}
+
+.ledger-stat {
+  min-width: 0;
+
+  &__value {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 22px;
+    line-height: 1.1;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+
+    small {
+      color: var(--ink-faint);
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      font-weight: 400;
     }
   }
 
-  .arrow {
-    cursor: pointer;
-    transition: all 0.5s;
-    transform: rotate(-90deg);
-    padding: 0.5rem;
-    font-size: 1.2rem;
+  &__label {
+    margin-top: 2px;
+    color: var(--ink-faint);
+    font-size: 10px;
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 
-    &.down {
-      transform: rotate(90deg);
+.ledger-tools {
+  display: flex;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar-icons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+
+  :deep(.icon-wrapper) {
+    width: 36px;
+    height: 36px;
+  }
+
+  :deep(.is-on) {
+    color: var(--green);
+  }
+}
+
+.footer-audio {
+  :deep(.audio) {
+    transform: scale(0.86);
+    transform-origin: center;
+  }
+}
+
+.footer-collapsed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
+}
+
+.footer-collapsed .ledger-track {
+  flex: 1;
+}
+
+.result-sheet {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 84px));
+  padding: 12px 10px 4px;
+  color: var(--ink);
+}
+
+.result-head {
+  padding: 4px 0 18px;
+  text-align: center;
+}
+
+.result-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.result-article {
+  margin: 6px 0 0;
+  color: var(--ink-faint);
+  font-family: var(--font-en);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 18px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.result-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 14px 8px;
+  border-left: 1px solid var(--hairline-soft);
+
+  &:first-child {
+    border-left: 0;
+  }
+
+  &__label {
+    color: var(--ink-faint);
+    font-size: 10.5px;
+  }
+
+  &__value {
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 25px;
+    font-weight: 500;
+    line-height: 1.2;
+
+    small {
+      margin-left: 2px;
+      color: var(--ink-faint);
+      font-family: var(--font-ui);
+      font-size: 11px;
     }
   }
 }
 
+.result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline-soft);
+}
+
+@media (max-width: 1100px) {
+  .ledger-status {
+    display: none;
+  }
+
+  .ledger-body {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .ledger-tools {
+    justify-content: center;
+    padding-top: 6px;
+    border-top: 1px solid var(--hairline-soft);
+  }
+}
+
 @media (max-width: 768px) {
-  // 优化练习区域布局
   .practice-article {
-    padding-top: 3rem; // 为固定标题留出空间
+    padding: 0 16px 218px;
   }
 
-  // 优化标题区域
-  .typing-article {
-    header {
-      position: fixed;
-      top: 4.5rem; // 避开顶部导航栏
-      left: 0;
-      right: 0;
-      z-index: 100;
-      background: var(--bg-color);
-      padding: 0.5rem 1rem;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-      margin-bottom: 0;
+  .practice-top {
+    min-height: 56px;
+    margin: 0 -16px;
+    padding: 6px 14px 6px 10px;
+  }
 
-      .title {
-        font-size: 1rem;
-        line-height: 1.4;
-        word-break: break-word;
+  .top-back {
+    width: 44px;
+    height: 44px;
+  }
 
-        .font-family {
-          font-size: 0.9rem;
-        }
-      }
+  .article-stage {
+    padding-top: 0;
+  }
 
-      .titleTranslate {
-        font-size: 0.8rem;
-        margin-top: 0.2rem;
-        opacity: 0.8;
-      }
-    }
+  .article-ledger {
+    padding: 8px 12px 10px;
+  }
 
-    .article-content {
-      margin-top: 2rem; // 为固定标题留出空间
+  .ledger-stats {
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .ledger-stat__value {
+    font-size: 20px;
+  }
+
+  .ledger-stat__label {
+    font-size: 9.5px;
+  }
+
+  .toolbar-icons {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    gap: 4px 10px;
+
+    :deep(.icon-wrapper) {
+      width: 44px;
+      height: 44px;
     }
   }
 
-  .footer {
+  .collapse-btn {
+    width: 40px !important;
+    height: 40px !important;
+  }
+
+  .result-sheet {
     width: 100%;
+    padding: 0;
+  }
 
-    .bottom {
-      padding: 0.3rem 0.5rem 0.5rem 0.5rem;
-      border-radius: 0.4rem;
+  .result-actions {
+    flex-direction: column;
+    align-items: stretch;
 
-      .stat {
-        margin-top: 0.3rem;
-        gap: 0.2rem;
-        flex-direction: row;
-        overflow-x: auto;
-
-        .row {
-          min-width: 3.5rem;
-          gap: 0.2rem;
-
-          .num {
-            font-size: 0.8rem;
-            font-weight: bold;
-          }
-
-          .name {
-            font-size: 0.7rem;
-          }
-        }
-      }
-
-      .flex.flex-col.items-center.justify-center.gap-1 {
-        .flex.gap-2.center {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 0.4rem;
-
-          .base-icon {
-            padding: 0.3rem;
-            font-size: 1rem;
-            min-height: 44px;
-            min-width: 44px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-        }
-      }
+    :deep(.base-button) {
+      width: 100%;
+      min-height: 44px;
     }
+  }
+}
 
-    .arrow {
-      font-size: 1rem;
-      padding: 0.3rem;
-    }
+@media (prefers-reduced-motion: reduce) {
+  .ledger-track i,
+  .top-back {
+    transition-duration: 0.01ms;
   }
 }
 </style>

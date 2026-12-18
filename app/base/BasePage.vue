@@ -1,38 +1,52 @@
 <script setup lang="ts">
-
+withDefaults(
+  defineProps<{
+    flush?: boolean
+  }>(),
+  {
+    flush: false,
+  }
+)
 </script>
 
 <template>
-  <div class="flex justify-center">
-    <div class="page 3xl:w-[50vw] 2xl:w-[60vw] xl:w-[70vw] lg:w-[75vw]">
+  <div class="base-page">
+    <div class="page" :class="{ 'is-flush': flush }">
       <slot></slot>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-.page {
-  min-height: calc(100vh - 1.2rem);
-  margin-top: 1.2rem;
+.base-page {
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
+.page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1080px;
+  margin: 24px auto 0;
+  padding: 0 56px 56px;
 
-@media (max-width: 768px) {
-  .page {
-    width: 100vw !important;
-    margin-top: 0.5rem;
-    min-height: calc(100vh - 0.5rem);
-    padding: 0 0.5rem;
-    box-sizing: border-box;
+  &.is-flush {
+    margin-top: 0;
+    padding-top: 0;
   }
 }
 
-// 超小屏幕适配
-@media (max-width: 480px) {
+@media (max-width: 1080px) {
   .page {
-    margin-top: 0.3rem;
-    min-height: calc(100vh - 0.3rem);
-    padding: 0 0.3rem;
+    padding: 0 32px 48px;
+  }
+}
+
+@media (max-width: 720px) {
+  .page {
+    margin-top: 18px;
+    padding: 0 18px 40px;
   }
 }
 </style>

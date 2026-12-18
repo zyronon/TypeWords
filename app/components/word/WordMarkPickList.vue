@@ -111,46 +111,63 @@ watch(paintMode, resetChooseAll)
 </script>
 
 <template>
-  <div class="word-mark-pick-list text-xl flex flex-col gap-3 w-full pt-10">
-    <Header title="批量标记" @click="emit('back')"></Header>
-    <div>
-      操作说明：先选择分类，再点击单词进行标记。再次点击相同分类可取消，切换分类后点击可直接改标。
-      <div class="font-bold">未标记和标为“不认识”的单词将进入后续练习。</div>
-    </div>
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-2">
-        <div>当前标记:</div>
+  <div class="word-mark-pick-list">
+    <header class="mark-head">
+      <button type="button" class="mark-back" aria-label="返回" @click="emit('back')">
+        <IconFluentArrowLeft16Regular width="18" aria-hidden="true" />
+      </button>
+      <div class="mark-head__text">
+        <span class="mark-eyebrow">QUICK MARK</span>
+        <h1 class="mark-title">批量标记</h1>
+      </div>
+    </header>
+
+    <p class="mark-desc">
+      先选择分类，再点击单词进行标记；再次点击相同分类可取消，切换分类后点击可直接改标。
+      <b>未标记和标为“不认识”的单词将进入后续练习。</b>
+    </p>
+
+    <div class="mark-panel">
+      <div class="mark-bar">
+        <div class="mark-modes" role="group" aria-label="当前标记">
+          <span class="mark-modes__label">当前标记</span>
+          <button
+            v-for="mode in ['know', 'unknown', 'mastered'] as const"
+            :key="mode"
+            type="button"
+            class="mode-btn"
+            :class="{ active: paintMode === mode, [mode]: true }"
+            :aria-pressed="paintMode === mode"
+            @click="paintMode = mode"
+          >
+            {{ modeLabels[mode] }}
+          </button>
+        </div>
+        <BaseButton type="info" size="small" @click="chooseAll">
+          {{ chooseAllMode ? '取消全选' : '全选' }}
+        </BaseButton>
+      </div>
+
+      <p class="mark-tip">
+        省时技巧：先标记数量较少的一类，再切换到多数类别点击“全选”，即可补齐未标记单词；再次点击可撤销本次全选，已有标记不会被覆盖。
+      </p>
+
+      <div class="word-grid" role="group" aria-label="单词列表">
         <button
-          v-for="mode in ['know', 'unknown', 'mastered'] as const"
-          :key="mode"
+          v-for="(item, index) in words"
+          :key="index"
           type="button"
-          class="mode-btn"
-          :class="{ active: paintMode === mode, [mode]: true }"
-          @click="paintMode = mode"
+          class="word-chip"
+          :class="rowClass(index)"
+          :aria-pressed="marks[index] != null"
+          @click="onWordClick(index)"
         >
-          {{ modeLabels[mode] }}
+          <span class="word-text">{{ item.word }}</span>
         </button>
       </div>
-      <BaseButton type="info" @click="chooseAll">{{ chooseAllMode ? '取消全选' : '全选' }}</BaseButton>
-    </div>
-    <div class="text-sm color-[var(--color-font-3)]">
-      省时技巧：先标记数量较少的一类，再切换到多数类别点击“全选”，即可补齐未标记单词；再次点击可撤销本次全选，已有标记不会被覆盖。
     </div>
 
-    <div class="word-grid" role="list" aria-label="单词列表">
-      <div
-        v-for="(item, index) in words"
-        :key="index"
-        role="listitem"
-        class="word-chip"
-        :class="rowClass(index)"
-        @click="onWordClick(index)"
-      >
-        <span class="word-text">{{ item.word }}</span>
-      </div>
-    </div>
-
-    <div class="center pt-1">
+    <div class="mark-actions">
       <BaseButton type="primary" size="large" @click="onComplete">完成标记</BaseButton>
     </div>
   </div>
@@ -158,102 +175,276 @@ watch(paintMode, resetChooseAll)
 
 <style scoped lang="scss">
 .word-mark-pick-list {
-  max-height: calc(100vh - 12rem);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 8px 0 24px;
+  box-sizing: border-box;
+  color: var(--ink);
+}
+
+.mark-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mark-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+}
+
+.mark-head__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mark-eyebrow {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+
+.mark-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.mark-desc {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+
+  b {
+    color: var(--ink);
+    font-weight: 500;
+  }
+}
+
+.mark-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
+}
+
+.mark-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mark-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mark-modes__label {
+  margin-right: 2px;
+  color: var(--ink-faint);
+  font-size: 12px;
 }
 
 .mode-btn {
-  padding: 0.35rem 0.85rem;
-  border-radius: 0.375rem;
-  border: 1px solid var(--color-border, #37415155);
-  background: var(--color-bg-soft, transparent);
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.4;
   cursor: pointer;
-  color: var(--color-main-text);
-  @apply text-xl;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+
   &.active {
-    font-weight: 600;
-    border-color: var(--el-color-primary, #646cff);
+    font-weight: 500;
   }
+
   &.know.active {
-    background: rgba(34, 197, 94, 0.14);
-    border-color: rgba(34, 197, 94, 0.35);
-    color: #15803d;
+    background: var(--green-wash);
+    border-color: color-mix(in srgb, var(--green) 35%, transparent);
+    color: var(--green);
   }
+
   &.unknown.active {
-    background: rgba(239, 68, 68, 0.14);
-    border-color: rgba(239, 68, 68, 0.35);
-    color: #b91c1c;
+    background: var(--red-wash);
+    border-color: color-mix(in srgb, var(--red) 35%, transparent);
+    color: var(--red);
   }
+
   &.mastered.active {
-    background: rgba(59, 130, 246, 0.14);
-    border-color: rgba(59, 130, 246, 0.35);
-    color: #1d4ed8;
+    background: var(--amber-wash);
+    border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+    color: var(--amber);
   }
+}
+
+.mark-tip {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.65;
 }
 
 .word-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  overflow: auto;
   align-content: flex-start;
-  padding: 0.125rem;
+  gap: 8px;
   flex: 1;
+  min-height: 120px;
+  max-height: min(44vh, 420px);
+  overflow: auto;
+  padding: 2px;
   -webkit-overflow-scrolling: touch;
 }
 
 .word-chip {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.2rem;
-  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   max-width: 100%;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.375rem;
-  border: 1px solid var(--color-border, #37415133);
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+  color: var(--ink);
   cursor: pointer;
   user-select: none;
   transition:
-    background 0.15s ease,
+    background-color 0.15s ease,
     border-color 0.15s ease,
-    box-shadow 0.15s ease;
-  line-height: 1.35;
+    color 0.15s ease;
 
   .word-text {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 100%;
+    font-family: var(--font-en);
+    font-size: 15px;
+    line-height: 1.4;
     white-space: normal;
     word-break: break-word;
     overflow-wrap: anywhere;
   }
+
+  &.mark-none:hover {
+    background: var(--paper-hover);
+    border-color: var(--ink-faint);
+  }
+
+  &.mark-know {
+    background: var(--green-wash);
+    border-color: color-mix(in srgb, var(--green) 35%, transparent);
+
+    .word-text {
+      color: var(--green);
+      font-weight: 500;
+    }
+  }
+
+  &.mark-unknown {
+    background: var(--red-wash);
+    border-color: color-mix(in srgb, var(--red) 35%, transparent);
+
+    .word-text {
+      color: var(--red);
+      font-weight: 500;
+    }
+  }
+
+  &.mark-mastered {
+    background: var(--amber-wash);
+    border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+
+    .word-text {
+      color: var(--amber);
+      font-weight: 500;
+    }
+  }
 }
 
-.word-chip.mark-know {
-  background: rgba(34, 197, 94, 0.14);
-  border-color: rgba(34, 197, 94, 0.35);
-  .word-text {
-    color: #15803d;
+.mark-actions {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+
+@media (max-width: 720px) {
+  .word-mark-pick-list {
+    padding-top: 0;
+  }
+
+  .mark-back {
+    width: 44px;
+    height: 44px;
+  }
+
+  .mode-btn {
+    min-height: 44px;
+  }
+
+  .word-chip {
+    min-height: 44px;
+  }
+
+  .mark-actions :deep(.base-button) {
+    width: 100%;
   }
 }
-.word-chip.mark-unknown {
-  background: rgba(239, 68, 68, 0.14);
-  border-color: rgba(239, 68, 68, 0.35);
-  .word-text {
-    color: #b91c1c;
-  }
-}
-.word-chip.mark-mastered {
-  background: rgba(59, 130, 246, 0.14);
-  border-color: rgba(59, 130, 246, 0.35);
-  .word-text {
-    color: #1d4ed8;
-  }
-}
-.word-chip.mark-none {
-  background: var(--color-bg-soft, rgba(255, 255, 255, 0.04));
-  &:hover {
-    background: rgba(128, 128, 128, 0.1);
-    border-color: rgba(128, 128, 128, 0.25);
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-back,
+  .mode-btn,
+  .word-chip {
+    transition-duration: 0.01ms;
   }
 }
 </style>

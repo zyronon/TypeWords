@@ -1,63 +1,70 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed } from 'vue'
 
 interface IProps {
-  percentage: number;
-  showText?: boolean;
-  textInside?: boolean;
-  strokeWidth?: number;
-  color?: string;
-  active?: boolean;
-  format?: (percentage: number) => string;
-  size?: 'normal' | 'large';
+  percentage: number
+  showText?: boolean
+  textInside?: boolean
+  strokeWidth?: number
+  color?: string
+  active?: boolean
+  format?: (percentage: number) => string
+  size?: 'normal' | 'large'
 }
 
 const props = withDefaults(defineProps<IProps>(), {
   showText: true,
   textInside: false,
   strokeWidth: 6,
-  color: '#409eff',
+  color: '',
   active: true,
-  format: (percentage) => `${percentage}%`,
+  format: percentage => `${percentage}%`,
   size: 'normal',
-});
+})
+
+const clampedPercentage = computed(() => Math.min(100, Math.max(0, Number(props.percentage) || 0)))
 
 const barStyle = computed(() => {
   return {
-    width: `${props.percentage}%`,
-    backgroundColor: props.color,
-  };
-});
+    width: `${clampedPercentage.value}%`,
+    backgroundColor: props.color || 'var(--green)',
+  }
+})
 
 const trackStyle = computed(() => {
-  const height = props.size === 'large' ? props.strokeWidth * 2.5 : props.strokeWidth;
+  const height = props.size === 'large' ? props.strokeWidth * 2.5 : props.strokeWidth
   return {
     height: `${height}px`,
     opacity: props.active ? 1 : 0.4,
-  };
-});
-
-const progressTextSize = 18
+  }
+})
 
 const content = computed(() => {
   if (typeof props.format === 'function') {
-    return props.format(props.percentage) || '';
+    return props.format(clampedPercentage.value) || ''
   } else {
-    return `${props.percentage}%`;
+    return `${clampedPercentage.value}%`
   }
-});
+})
 </script>
 
 <template>
-  <div class="progress" role="progressbar" :aria-valuenow="percentage" aria-valuemin="0" aria-valuemax="100">
+  <div
+    v-bind="$attrs"
+    class="progress"
+    role="progressbar"
+    :aria-valuenow="clampedPercentage"
+    aria-valuemin="0"
+    aria-valuemax="100"
+  >
     <div class="progress-bar" :style="trackStyle">
       <div class="progress-bar-inner" :style="barStyle">
-        <div v-if="showText && textInside" class="progress-bar-text" :style="{ fontSize: progressTextSize + 'px' }">
+        <div v-if="showText && textInside" class="progress-bar-text progress-bar-text--inside">
           {{ content }}
         </div>
       </div>
     </div>
-    <div v-if="showText && !textInside" class="progress-bar-text" :style="{ fontSize: progressTextSize + 'px' }">
+    <div v-if="showText && !textInside" class="progress-bar-text">
       {{ content }}
     </div>
   </div>
@@ -72,7 +79,7 @@ const content = computed(() => {
 
   .progress-bar {
     width: 100%;
-    border-radius: 100px;
+    border-radius: 999px;
     background-color: var(--color-progress-bar);
     overflow: hidden;
     position: relative;
@@ -81,14 +88,14 @@ const content = computed(() => {
     .progress-bar-inner {
       position: relative;
       height: 100%;
-      border-radius: 100px;
-      transition: width 0.6s ease;
+      border-radius: 999px;
+      transition: width 0.35s ease;
       text-align: right;
 
-      .progress-bar-text {
+      .progress-bar-text--inside {
         display: inline-block;
         vertical-align: middle;
-        color: #fff;
+        color: var(--on-green);
         font-size: 12px;
         margin: 0 5px;
         white-space: nowrap;
@@ -97,10 +104,11 @@ const content = computed(() => {
   }
 
   .progress-bar-text {
-    margin-left: 5px;
-    min-width: 50px;
-    color: var(--el-text-color-regular);
-    font-size: 14px;
+    margin-left: 8px;
+    min-width: 44px;
+    color: var(--ink-soft);
+    font-family: var(--font-mono);
+    font-size: 12px;
     text-align: center;
     flex-shrink: 0;
   }

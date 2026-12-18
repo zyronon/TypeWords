@@ -280,8 +280,8 @@ export function useGetDict() {
         fetching = true
         let r = await _getDictDataByUrl(dict, DictType.article)
         runtimeStore.editDict = r
-      }
-      if (store.article.bookList.find(book => book.id === runtimeStore.editDict.id)) {
+      } else if (!runtimeStore.editDict?.id || !isDictIdMatch(runtimeStore.editDict, dictId)) {
+        runtimeStore.editDict = dict
       }
     } else {
       router.push('/articles')

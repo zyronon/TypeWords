@@ -105,7 +105,6 @@
 	"select_dict_to_start": "학습을 시작하려면 사전을 선택하세요",
 	"select_dict": "사전 선택",
 	"change_progress": "진도 변경",
-	"estimated_completion": "예상 완료일",
 	"current_progress": "현재 진도",
 	"learned": "학습함",
 	"completed_review_stage": "학습 완료, 전체 복습 단계로 진입",

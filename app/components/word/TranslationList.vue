@@ -60,22 +60,10 @@ onMounted(() => {
 })
 </script>
 <template>
-  <div>
-    <div class="flex gap-3 flex-wrap items-end">
-      <span v-for="tran in noposTrans">
-        <SentenceHightLightWord
-          :class="['rare', 'uncommon', 'common'][tran.frequency ?? 2]"
-          :text="tran.cn"
-          :word="word.word"
-          :dictation="!props.showFull"
-          :high-light="false"
-        />
-      </span>
-    </div>
-    <div class="flex" v-for="pos in posList">
-      <div class="shrink-0 pos" :class="!posSpace && 'min-w-unset pr-0'">{{ pos.pos }}&nbsp;</div>
-      <div class="flex gap-3 flex-wrap items-end">
-        <span v-for="tran in pos.trans">
+  <div class="trans-list">
+    <div v-if="noposTrans.length" class="trans-row trans-row--nopos">
+      <span class="trans-body">
+        <span v-for="tran in noposTrans" :key="tran.cn">
           <SentenceHightLightWord
             :class="['rare', 'uncommon', 'common'][tran.frequency ?? 2]"
             :text="tran.cn"
@@ -84,23 +72,78 @@ onMounted(() => {
             :high-light="false"
           />
         </span>
-      </div>
+      </span>
+    </div>
+    <div v-for="pos in posList" :key="pos.pos" class="trans-row">
+      <span class="trans-pos" :class="{ 'is-compact': !posSpace }">{{ pos.pos }}</span>
+      <span class="trans-body">
+        <span v-for="tran in pos.trans" :key="tran.cn">
+          <SentenceHightLightWord
+            :class="['rare', 'uncommon', 'common'][tran.frequency ?? 2]"
+            :text="tran.cn"
+            :word="word.word"
+            :dictation="!props.showFull"
+            :high-light="false"
+          />
+        </span>
+      </span>
     </div>
   </div>
 </template>
 <style scoped lang="scss">
+.trans-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+}
+
+.trans-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  line-height: 1.65;
+}
+
+.trans-pos {
+  flex: 0 0 2.4em;
+  color: var(--green);
+  font-family: var(--font-en);
+  font-size: 0.82em;
+  font-style: italic;
+  line-height: 1.8;
+
+  &.is-compact {
+    flex-basis: auto;
+    padding-right: 2px;
+  }
+}
+
+.trans-body {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 0.92em;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
 .rare {
-  opacity: 0.6;
-  font-weight: 100;
+  opacity: 0.62;
+  font-weight: 400;
 }
 
 .uncommon {
-  opacity: 0.8;
-  font-weight: 300;
+  opacity: 0.82;
+  font-weight: 400;
 }
 
 .common {
   opacity: 1;
-  //font-weight: 500;
 }
 </style>

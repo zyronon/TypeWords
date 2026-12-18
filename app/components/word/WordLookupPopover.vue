@@ -145,7 +145,7 @@ watch(
         <Close class="close-btn" :title="$t('close')" @click="closeWordLookup" />
 
         <template v-if="wordLookupState.loading">
-          <div class="text-sm color-gray py-2 pr-5">查询中...</div>
+          <div class="text-sm lookup-muted py-2 pr-5">查询中...</div>
         </template>
         <template v-else-if="wordLookupState.notFound">
           <div class="flex items-center gap-2 flex-wrap pr-5">
@@ -156,7 +156,7 @@ watch(
             </BaseIcon>
           </div>
           <div class="mt-1 mb-3 flex items-center gap-3 flex-wrap text-sm">
-            <span class="color-gray">暂未收录</span>
+            <span class="lookup-muted">暂未收录</span>
             <div role="tablist" aria-label="查词词典" class="dictionary-tabs ml-auto">
               <button
                 v-for="tab in dictionaryTabs"
@@ -194,10 +194,10 @@ watch(
         <template v-else-if="wordLookupState.data">
           <div class="flex items-center gap-1 flex-wrap pr-7">
             <span class="text-lg font-medium">{{ wordLookupState.data.word }}</span>
-            <span v-if="settingStore.soundType === 'uk' && wordLookupState.data.phonetic0" class="text-sm color-gray">
+            <span v-if="settingStore.soundType === 'uk' && wordLookupState.data.phonetic0" class="text-sm lookup-muted">
               /{{ wordLookupState.data.phonetic0 }}/
             </span>
-            <span v-if="settingStore.soundType === 'us' && wordLookupState.data.phonetic1" class="text-sm color-gray">
+            <span v-if="settingStore.soundType === 'us' && wordLookupState.data.phonetic1" class="text-sm lookup-muted">
               /{{ wordLookupState.data.phonetic1 }}/
             </span>
             <VolumeIcon :cb="() => playWordAudio(wordLookupState.data!.word)" />
@@ -228,12 +228,27 @@ watch(
   min-width: min(15rem, calc(100vw - 16px));
   max-height: calc(100dvh - 16px);
   overflow: auto;
-  background: var(--color-tooltip-bg);
-  border: 1px solid var(--color-item-border);
-  border-radius: 0.5rem;
-  padding: 0.75rem 1rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 12px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font-family: var(--font-ui);
   pointer-events: auto;
+
+  .lookup-muted {
+    color: var(--ink-faint);
+  }
+
+  .text-link {
+    color: var(--green);
+    font-size: 12px;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 
 .word-lookup-popover--external {
@@ -244,27 +259,34 @@ watch(
 
 .dictionary-tabs {
   display: flex;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--color-item-border);
-  border-radius: 0.5rem;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--paper);
 }
 
 .dictionary-tab {
-  padding: 0.25rem 0.75rem;
+  padding: 4px 10px;
   border: 0;
-  border-radius: 0.25rem;
+  border-radius: 5px;
   background: transparent;
-  color: inherit;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.5;
   cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &[aria-selected='true'] {
-    background: var(--color-item-border);
-    color: var(--color-main-text);
+    background: var(--paper-raised);
+    color: var(--ink);
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 10%, transparent);
   }
 
   &:focus-visible {
-    outline: 2px solid currentColor;
+    outline: 2px solid var(--green);
     outline-offset: 2px;
   }
 }
@@ -273,15 +295,15 @@ watch(
   display: block;
   width: 100%;
   height: min(32rem, calc(100dvh - 10rem));
-  border: 0;
-  border-radius: 0.25rem;
-  background: #fff;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
 }
 
 .close-btn {
   position: absolute;
-  top: 1.1rem;
-  right: 1rem;
+  top: 12px;
+  right: 12px;
   z-index: 1;
 }
 
@@ -293,5 +315,13 @@ watch(
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .dictionary-tab {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

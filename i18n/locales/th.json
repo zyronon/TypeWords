@@ -105,7 +105,6 @@
 	"select_dict_to_start": "กรุณาเลือกพจนานุกรมเพื่อเริ่มเรียน",
 	"select_dict": "เลือกพจนานุกรม",
 	"change_progress": "เปลี่ยนความคืบหน้า",
-	"estimated_completion": "วันที่คาดว่าจะเสร็จสิ้น",
 	"current_progress": "ความคืบหน้าปัจจุบัน",
 	"learned": "เรียนแล้ว",
 	"completed_review_stage": "เรียนจบแล้ว เข้าสู่ขั้นตอนทบทวนโดยรวม",

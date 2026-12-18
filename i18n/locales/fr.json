@@ -105,7 +105,6 @@
 	"select_dict_to_start": "Veuillez sélectionner un dictionnaire pour commencer",
 	"select_dict": "Sélectionner un dictionnaire",
 	"change_progress": "Modifier la progression",
-	"estimated_completion": "Date d'achèvement estimée",
 	"current_progress": "Progression actuelle",
 	"learned": "Appris",
 	"completed_review_stage": "Apprentissage terminé — passage à la phase de révision globale",

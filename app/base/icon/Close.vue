@@ -15,20 +15,37 @@ withDefaults(
 </script>
 
 <template>
-  <div class="close" @click="$emit('click',$event)">
+  <button type="button" class="close" :aria-label="$t(tooltip)" @click="$emit('click', $event)">
     <Tooltip :title="$t(tooltip)">
       <IconFluentDismiss20Regular v-if="!circle" />
       <IconFluentDismissCircle16Regular v-else />
     </Tooltip>
-  </div>
+  </button>
 </template>
 
 <style scoped lang="scss">
 .close {
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.1rem;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-faint);
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--ink);
+  }
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
+  }
 }
 </style>

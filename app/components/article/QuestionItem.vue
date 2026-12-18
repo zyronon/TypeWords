@@ -1,8 +1,7 @@
 <template>
   <div ref="container" class="question-item mb-4">
-    <div class="mb-1 "
-         :class="noChoseClass"
-    ><span class="font-family">{{ questionIndex }}</span>. {{ stem }}
+    <div class="question-item__stem" :class="noChoseClass">
+      <span class="question-item__index">{{ questionIndex }}.</span> {{ stem }}
     </div>
     <div
         class="grid gap-1"
@@ -11,7 +10,7 @@
       <label
           v-for="(opt, i) in shuffledOptions"
           :key="i"
-          class="option border rounded  cursor-pointer hover:bg-gray-300"
+          class="option"
           :class="feedbackClass(i)"
       >
         <input
@@ -26,7 +25,7 @@
       </label>
     </div>
 
-    <div v-if="explanation && isSubmitted" class="mt-2 text-xl text-gray-600">
+    <div v-if="explanation && isSubmitted" class="question-item__explanation">
       {{ $t('explanation') }}：{{ explanation }}
     </div>
   </div>
@@ -106,8 +105,8 @@ const feedbackClass = (i) => {
       ? userSelection.value.includes(shuffledOptions.value[i])
       : userSelection.value === shuffledOptions.value[i]
   const correct = props.correctAnswer.includes(getOriginalLetter(i))
-  if (correct) return 'bg-green-200'
-  if (selected && !correct) return 'bg-red-200'
+  if (correct) return 'is-correct'
+  if (selected && !correct) return 'is-wrong'
   return ''
 }
 const noChoseClass = computed(() => {
@@ -115,7 +114,7 @@ const noChoseClass = computed(() => {
   const selected = isMultiple.value
       ? userSelection.value.length
       : userSelection.value
-  return !selected && 'bg-red-400'
+  return !selected && 'is-missing'
 })
 
 // 父组件调用此方法统一评分
@@ -190,5 +189,75 @@ watch(() => props.options, async () => {
   padding: 5px;
   border-radius: 6px;
   transition: all 0.2s ease;
+}
+</style>
+
+<style scoped lang="scss">
+.question-item {
+  margin-bottom: 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.question-item__stem {
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
+
+  &.is-missing {
+    background: var(--red-wash);
+  }
+}
+
+.question-item__index {
+  margin-right: 4px;
+  color: var(--green);
+  font-family: var(--font-en);
+  font-weight: 600;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+  }
+
+  &.is-correct {
+    background: var(--green-wash);
+    border-color: color-mix(in srgb, var(--green) 30%, transparent);
+    color: var(--green);
+  }
+
+  &.is-wrong {
+    background: var(--red-wash);
+    border-color: color-mix(in srgb, var(--red) 30%, transparent);
+    color: var(--red);
+  }
+}
+
+.question-item__explanation {
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
 }
 </style>

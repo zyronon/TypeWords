@@ -4,26 +4,21 @@ import About from '@/components/About.vue'
 import { APP_NAME, Origin } from '@/core/config/env.ts'
 
 let route = useRoute()
-let title = APP_NAME + ' 反馈'
+const { t } = useI18n()
+let title = APP_NAME + ' ' + t('footer_feedback')
 useSeoMeta({
   title: title,
-  description: title,
+  description: t('about_page_desc'),
   ogTitle: title,
-  ogDescription: title,
+  ogDescription: t('about_page_desc'),
   ogUrl: Origin + route.fullPath,
   twitterTitle: title,
-  twitterDescription: title,
+  twitterDescription: t('about_page_desc'),
 })
 </script>
 
 <template>
   <BasePage>
-    <div class="center">
-      <div class="card-white w-2/3 center-col pb-20">
-        <About />
-      </div>
-    </div>
+    <About />
   </BasePage>
 </template>
-
-<style scoped lang="scss"></style>

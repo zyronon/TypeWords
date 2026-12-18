@@ -20,11 +20,14 @@ function onClick(e: MouseEvent, word: string) {
 <style scoped lang="scss">
 .clickable-word {
   cursor: pointer;
-  border-radius: 0.15rem;
-  transition: background-color 0.15s ease;
+  border-radius: 3px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    @apply bg-green/70! color-black;
+    background: var(--green-wash);
+    color: var(--ink);
   }
 }
 </style>

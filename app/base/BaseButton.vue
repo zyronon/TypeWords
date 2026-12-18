@@ -2,44 +2,38 @@
 import Tooltip from './Tooltip.vue'
 import type { ButtonProps } from './types.ts'
 
-withDefaults(defineProps<ButtonProps>(), {
+const props = withDefaults(defineProps<ButtonProps>(), {
   type: 'primary',
   size: 'normal',
 })
 
-defineEmits(['click'])
+const emit = defineEmits(['click'])
+
+function onClick(e: MouseEvent) {
+  if (props.disabled || props.loading) {
+    e.preventDefault()
+    return
+  }
+  emit('click', e)
+}
 </script>
 
 <template>
-  <Tooltip :disabled="!keyboard" :title="`${keyboard}`">
-    <div
-      class="base-button"
+  <Tooltip :disabled="!keyboard" :title="keyboard || ''">
+    <button
       v-bind="$attrs"
-      @click="e => !disabled && !loading && $emit('click', e)"
-      :class="[active && 'active', size, type, (disabled || loading) && 'disabled']"
+      type="button"
+      class="base-button"
+      :class="[active && 'active', size, type, (disabled || loading) && 'disabled', loading && 'is-loading']"
+      :disabled="disabled || loading"
+      :aria-busy="loading || undefined"
+      @click="onClick"
     >
-      <span :style="{ opacity: loading ? 0 : 1 }"><slot></slot></span>
-      <IconEosIconsLoading v-if="loading" class="loading" width="18" :color="type === 'info' ? '#000000' : '#ffffff'" />
-    </div>
+      <span class="base-button__content"><slot></slot></span>
+      <IconEosIconsLoading v-if="loading" class="loading" width="18" aria-hidden="true" />
+    </button>
   </Tooltip>
 </template>
-
-<style>
-:root {
-  --btn-primary: rgb(75, 85, 99);
-  --btn-primary-disabled: #90969e;
-  --btn-primary-hover: rgb(105, 121, 143);
-  --btn-info: white;
-  --btn-info-hover: #eaeaea;
-  --btn-orange: #facc15;
-  --btn-orange-hover: #bfac61;
-}
-
-html.dark {
-  --btn-info: #1b1b1b;
-  --btn-info-hover: #3a3a3a;
-}
-</style>
 
 <style scoped lang="scss">
 .base-button {
@@ -49,101 +43,121 @@ html.dark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  outline: none;
+  gap: 6px;
   text-align: center;
-  transition: all 0.3s;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.15s ease,
+    opacity 0.18s ease;
   user-select: none;
   vertical-align: middle;
   white-space: nowrap;
-  border-radius: 0.3rem;
-  padding: 0 0.9rem;
-  font-size: 0.9rem;
-  height: 2rem;
-  color: white;
+  border-radius: var(--radius-md);
+  padding: 0 14px;
+  height: 40px;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink);
 
-  & + .base-button {
-    margin-left: 1rem;
+  &:disabled,
+  &.disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
-  &.disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    user-select: none;
-    pointer-events: none;
-    color: rgba(#fff, 0.4);
+  &.active {
+    opacity: 0.65;
   }
 
   .loading {
     position: absolute;
+    inset: 0;
+    margin: auto;
+    animation: base-button-spin 0.9s linear infinite;
+  }
+
+  &.is-loading .base-button__content {
+    opacity: 0;
+  }
+
+  .base-button__content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    line-height: 1;
   }
 
   &.small {
-    border-radius: 0.3rem;
-    padding: 0 0.6rem;
-    height: 1.6rem;
-    font-size: 0.8rem;
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
   }
 
   &.large {
-    padding: 0 1.3rem;
-    height: 2.4rem;
-    font-size: 0.9rem;
-    border-radius: 0.5rem;
+    height: 44px;
+    padding: 0 18px;
+    font-size: 14px;
   }
 
-  & > span {
-    line-height: 1;
-    transform: translateY(-5%);
+  &.primary,
+  &.orange {
+    background: var(--green);
+    border-color: var(--green);
+    color: var(--on-green);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 8px 18px -12px rgba(47, 68, 56, 0.75);
+
+    &:not(:disabled):hover {
+      background: var(--green-deep);
+      border-color: var(--green-deep);
+      transform: translateY(-1px);
+    }
+
+    &:not(:disabled):active {
+      transform: translateY(0);
+    }
 
     :deep(a) {
-      color: white;
-    }
-  }
-
-  &.primary {
-    background: var(--btn-primary);
-
-    &.disabled {
-      opacity: 1;
-      background: var(--btn-primary-disabled);
-    }
-
-    &:hover:not(.disabled) {
-      background: var(--btn-primary-hover);
+      color: var(--on-green);
     }
   }
 
   &.info {
-    background: var(--btn-info);
-    border: 1px solid var(--color-main-text);
-    color: var(--color-main-text);
+    background: transparent;
+    border-color: var(--hairline);
+    color: var(--ink);
 
-    &:hover:not(.disabled) {
-      background: var(--btn-info-hover);
+    &:not(:disabled):hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--paper);
     }
   }
 
   &.text {
-    border: 1px solid var(--color-main-text);
-    color: var(--color-main-text);
+    background: transparent;
+    border-color: transparent;
+    color: var(--ink-soft);
+    padding-left: 8px;
+    padding-right: 8px;
 
-    &:hover:not(.disabled) {
-      background: var(--btn-info);
+    &:not(:disabled):hover {
+      color: var(--green);
     }
   }
+}
 
-  &.orange {
-    background: var(--btn-orange);
-    color: black;
-
-    &:hover:not(.disabled) {
-      background: var(--btn-orange-hover);
-      color: rgba(0, 0, 0, 0.6);
-    }
-  }
-
-  &.active {
-    opacity: 0.4;
+@keyframes base-button-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

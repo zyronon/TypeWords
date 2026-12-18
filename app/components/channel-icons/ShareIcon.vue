@@ -115,7 +115,7 @@ const sentence = $computed(() => {
 <template>
   <!-- 分享学习总结按钮 -->
   <BaseIcon @click="showShareDialog = true" class="bounce">
-    <IconFluentShare20Regular class="text-blue-500 hover:text-blue-600" />
+    <IconFluentShare20Regular class="share-trigger-icon" />
   </BaseIcon>
 
   <!-- 学习总结分享图片生成对话框 -->
@@ -211,16 +211,16 @@ const sentence = $computed(() => {
           <!-- 个性化装扮 -->
           <div
             @click="changeBackground"
-            class="flex items-center justify-start gap-space color-black px-6 py-3 bg-gray-200 rounded-lg cp hover:bg-gray-300 transition-all duration-200"
+            class="share-action share-action--quiet"
           >
-            <IconMdiSparkles class="w-4 h-4 text-yellow-500" />
+            <IconMdiSparkles class="share-sparkle" />
             换个背景
           </div>
 
           <!-- 分享战绩 -->
           <div
             @click="copyImageToClipboard"
-            class="flex items-center justify-start gap-space px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white cp rounded-lg hover:from-green-600 hover:to-green-700 transition-all duration-200"
+            class="share-action share-action--primary"
           >
             <IconEosIconsLoading class="text-xl" v-if="loading1" />
             <IconFluentCopy20Regular class="w-5 h-5" v-else />
@@ -229,7 +229,7 @@ const sentence = $computed(() => {
 
           <div
             @click="downloadImage"
-            class="flex items-center justify-start gap-space px-6 py-3 bg-gradient-to-r from-purple-500 to-purple-600 text-white cp rounded-lg hover:from-purple-600 hover:to-purple-700 transition-all duration-200"
+            class="share-action share-action--quiet"
           >
             <IconEosIconsLoading class="text-xl" v-if="loading2" />
             <IconFluentArrowDownload20Regular class="w-5 h-5" v-else />
@@ -244,5 +244,60 @@ const sentence = $computed(() => {
 <style scoped lang="scss">
 .stat-card {
   @apply text-center bg-gray-900/30 py-4 rounded-2xl;
+}
+
+.share-trigger-icon {
+  color: var(--ink-soft);
+  transition: color 0.15s ease;
+}
+
+.share-trigger-icon:hover {
+  color: var(--green);
+}
+
+.share-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--hairline);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+
+  &--primary {
+    background: var(--green);
+    border-color: var(--green);
+    color: var(--on-green);
+
+    &:hover {
+      background: var(--green-deep);
+      border-color: var(--green-deep);
+    }
+  }
+
+  &--quiet {
+    background: transparent;
+    color: var(--ink);
+
+    &:hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--paper-sunken);
+    }
+  }
+}
+
+.share-sparkle {
+  width: 16px;
+  height: 16px;
+  color: var(--amber);
 }
 </style>

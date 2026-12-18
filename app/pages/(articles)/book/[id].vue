@@ -7,7 +7,7 @@ import { useRuntimeStore } from '@/core/stores/runtime.ts'
 import { BackIcon, BaseButton, BaseIcon, Switch, Toast, VolumeIcon } from '@/base'
 import { useRoute, useRouter } from 'vue-router'
 import EditBook from '@/components/article/EditBook.vue'
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import {
   _dateFormat,
   _getDictDataByUrl,
@@ -51,6 +51,7 @@ const practice = usePracticeWordPersistence()
 
 let isEdit = $ref(false)
 let isAdd = $ref(false)
+let showToc = $ref(false)
 let studyLoading = $ref(false)
 let _copyData: Dict | null = null // createCopy 生成的副本数据，作为 initialData 传给 EditBook
 let articleRef = $ref<HTMLDivElement>()
@@ -112,6 +113,8 @@ function createCopy() {
   isAdd = true
 }
 
+let articleResizeObserver: ResizeObserver | null = null
+
 onMounted(() => {
   // id='new' 或 ?isAdd=true 均为新建场景（兼容从 /book/new 进入）
   if (route.query?.isAdd || route.params?.id === 'new') {
@@ -119,10 +122,15 @@ onMounted(() => {
     runtimeStore.editDict = getDefaultDict()
   }
   window.addEventListener('resize', handleResize)
+  if (typeof ResizeObserver !== 'undefined') {
+    articleResizeObserver = new ResizeObserver(() => positionTranslations())
+  }
+  document.fonts?.ready?.then(() => positionTranslations())
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  articleResizeObserver?.disconnect()
 })
 
 function handleResize() {
@@ -285,6 +293,8 @@ const shouldShowInlineTranslation = $computed(() => {
 function positionTranslations() {
   if (loading.value || selectArticle.id === -1) return
   _nextTick(() => {
+    requestAnimationFrame(() => {
+    if (!articleWrapperRef) return
     const articleRect = articleWrapperRef.getBoundingClientRect()
     selectArticle.textTranslate.split('\n\n').forEach((paragraph, paraIndex) => {
       paragraph.split('\n').forEach((sentence, sentIndex) => {
@@ -305,6 +315,7 @@ function positionTranslations() {
         }
       })
     })
+    })
   })
 }
 
@@ -318,10 +329,31 @@ watch([() => displayMode, () => selectArticle.id, () => showTranslate], () => {
 watch(
   () => selectArticle.id,
   () => {
+    showToc = false
     _nextTick(() => {
       articleRef?.scrollTo(0, 0)
     })
   }
+)
+
+watch(
+  articleWrapperRef,
+  (el, prev) => {
+    if (prev) articleResizeObserver?.unobserve(prev)
+    if (el) {
+      articleResizeObserver?.observe(el)
+      positionTranslations()
+    }
+  },
+  { flush: 'post' }
+)
+
+watch(
+  loading,
+  value => {
+    if (!value) nextTick(() => positionTranslations())
+  },
+  { immediate: true }
 )
 
 const { playSentenceAudio } = usePlaySentenceAudio()
@@ -332,254 +364,237 @@ function play(sentence: Sentence, onEnd: () => void) {
 </script>
 
 <template>
-  <div class="center h-screen">
-    <div
-      class="bg-second w-full 3xl:w-7/10 2xl:w-8/10 xl:w-full 2xl:card 2xl:h-[97vh] h-full p-3 box-border overflow-hidden mb-0"
-    >
-      <div class="flex box-border flex-col h-full" v-if="showBookDetail" v-loading="loading">
-        <div class="dict-header flex justify-between items-center relative">
-          <div class="flex gap-space">
-            <BackIcon class="dict-back z-2" />
-            <div class="dict-title text-2xl text-align-center">{{ runtimeStore.editDict.name }}</div>
-          </div>
-          <div class="dict-actions flex">
-            <BaseButton v-if="runtimeStore.editDict.custom && runtimeStore.editDict.url" type="info" @click="reset">
-              {{ $t('restore_default') }}
-            </BaseButton>
-            <BaseButton v-if="!runtimeStore.editDict.custom" type="info" @click="createCopy">{{
-              $t('create_copy')
-            }}</BaseButton>
-            <BaseButton
-              v-if="runtimeStore.editDict.custom"
-              :loading="studyLoading || loading"
-              type="info"
-              @click="isEdit = true"
-              >{{ $t('edit') }}</BaseButton
-            >
-            <BaseButton :loading="studyLoading || loading" @click="startPractice">{{ $t('learn') }}</BaseButton>
+  <div class="book-reader-page" v-loading="loading">
+    <div v-if="showBookDetail" class="reader-shell">
+      <header class="reader-header">
+        <div class="reader-header__lead">
+          <button type="button" class="reader-back" :title="$t('back')" :aria-label="$t('back')" @click="router.back()">
+            <IconFluentArrowLeft20Regular width="18" aria-hidden="true" />
+          </button>
+          <div class="reader-header__titles">
+            <span class="reader-eyebrow">{{ $t('book_detail') }}</span>
+            <h1 class="reader-title">{{ runtimeStore.editDict.name }}</h1>
           </div>
         </div>
-        <div class="flex flex-1 overflow-hidden mt-3">
-          <div class="3xl:w-80 2xl:w-60 xl:w-55 lg:w-50 flex">
-            <ArticleList
-              :show-desc="true"
-              v-if="list.length"
-              @click="handleCheckedChange"
-              :list="list"
-              :active-id="selectArticle.id"
-            >
-            </ArticleList>
-            <Empty v-else />
+        <div class="reader-actions">
+          <BaseButton
+            v-if="runtimeStore.editDict.custom && runtimeStore.editDict.url"
+            type="text"
+            class="action-quiet"
+            @click="reset"
+          >
+            {{ $t('restore_default') }}
+          </BaseButton>
+          <BaseButton v-if="!runtimeStore.editDict.custom" type="info" @click="createCopy">
+            {{ $t('create_copy') }}
+          </BaseButton>
+          <BaseButton v-if="runtimeStore.editDict.custom" type="info" @click="isEdit = true">
+            {{ $t('edit') }}
+          </BaseButton>
+          <BaseButton type="primary" :loading="studyLoading || loading" @click="startPractice">
+            <IconFluentArrowRight16Regular width="16" class="btn-icon" aria-hidden="true" />
+            {{ $t('learn') }}
+          </BaseButton>
+        </div>
+      </header>
+
+      <div class="reader-body">
+        <div v-if="showToc" class="toc-backdrop" @click="showToc = false"></div>
+        <aside class="toc-pane" :class="{ 'is-open': showToc }" :aria-label="$t('contents')">
+          <div class="toc-pane__head">
+            <span class="toc-pane__title">{{ $t('contents') }}</span>
+            <span class="toc-pane__count">{{ list.length }}</span>
+            <span class="toc-close-wrap">
+              <BaseIcon class="toc-close" :title="$t('close')" @click="showToc = false">
+                <IconFluentDismiss16Regular aria-hidden="true" />
+              </BaseIcon>
+            </span>
           </div>
-          <div class="flex-1 shrink-0 pl-4 flex flex-col overflow-hidden">
-            <template v-if="selectArticle.id">
-              <template v-if="selectArticle.id === -1">
-                <div class="flex gap-4 mt-2">
-                  <NuxtImg
-                    :src="runtimeStore.editDict?.cover"
-                    class="w-30 rounded-md"
-                    v-if="runtimeStore.editDict?.cover"
-                    alt=""
-                  />
-                  <div class="text-lg">{{ runtimeStore.editDict.description }}</div>
+          <ArticleList
+            v-if="list.length"
+            :show-desc="true"
+            :show-translate="showTranslate"
+            @click="handleCheckedChange"
+            :list="list"
+            :active-id="selectArticle.id"
+          />
+          <Empty v-else />
+        </aside>
+
+        <main class="reading-pane" :aria-label="selectArticle.title">
+          <button type="button" class="toc-trigger" @click="showToc = true">
+            <IconFluentTextListAbcUppercaseLtr20Regular width="16" aria-hidden="true" />
+            <span>{{ $t('contents') }}</span>
+            <span class="toc-trigger__count">{{ list.length }}</span>
+          </button>
+
+          <template v-if="selectArticle.id">
+            <template v-if="selectArticle.id === -1">
+              <div class="book-intro">
+                <NuxtImg :src="runtimeStore.editDict?.cover" class="book-intro__cover" v-if="runtimeStore.editDict?.cover" alt="" />
+                <div class="book-intro__text">
+                  <span class="reader-eyebrow">{{ $t('introduction') }}</span>
+                  <h2 class="book-intro__title">{{ runtimeStore.editDict.name }}</h2>
+                  <p class="book-intro__desc">{{ runtimeStore.editDict.description }}</p>
+                  <div class="book-intro__meta" v-if="totalSpend">
+                    {{ $t('total_study_time') }} · {{ totalSpend }}
+                  </div>
                 </div>
-                <div class="text-base mt-10" v-if="totalSpend">{{ $t('total_study_time') }}：{{ totalSpend }}</div>
-              </template>
-              <template v-else>
-                <div ref="articleRef" class="flex-1 overflow-auto pb-30">
-                  <div>
-                    <div class="flex justify-between items-center relative">
-                      <span>
-                        <span class="inline-flex items-center gap-1">
-                          <ClickableEnglishText
-                            class="text-3xl"
-                            :text="selectArticle.title"
-                            word=""
-                            :dictation="false"
-                            :high-light="false"
-                          />
-                          <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleTitleAudio" />
-                        </span>
-                        <span class="ml-6 text-2xl" v-if="showTranslate">{{ selectArticle.titleTranslate }}</span>
-                      </span>
+              </div>
+            </template>
+
+            <template v-else>
+              <div class="article-scroll" ref="articleRef">
+                <article class="article-head">
+                  <span class="reader-eyebrow">{{ selectArticle.id }} / {{ runtimeStore.editDict.articles?.length || 0 }}</span>
+                  <div class="article-title-row">
+                    <h2 class="article-title">
+                      <ClickableEnglishText
+                        :text="selectArticle.title"
+                        word=""
+                        :dictation="false"
+                        :high-light="false"
+                      />
+                    </h2>
+                    <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleTitleAudio" />
+                  </div>
+                  <p class="article-title-translate" v-if="showTranslate">{{ selectArticle.titleTranslate }}</p>
+
+                  <div v-if="selectArticle?.question?.text" class="article-question">
+                    <div class="article-question__label">{{ $t('question') }}</div>
+                    <div class="article-question__text">
+                      <ClickableEnglishText
+                        :text="selectArticle?.question?.text"
+                        word=""
+                        :dictation="false"
+                        :high-light="false"
+                      />
+                      <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleQuestionAudio" />
+                    </div>
+                    <div class="article-question__translate" v-if="showTranslate && selectArticle?.question?.translate">
+                      {{ selectArticle.question.translate }}
+                    </div>
+                  </div>
+                </article>
+
+                <div
+                  class="article-content"
+                  :class="[showTranslate && displayMode !== 'card' && 'is-tall']"
+                  ref="articleWrapperRef"
+                >
+                  <article>
+                    <div class="article-section" v-for="(sections, i) in selectArticle.sections" :key="i">
+                      <TypingSentenceItem
+                        :class="displayMode === 'line' && 'is-line'"
+                        v-for="(sentence, j) in sections"
+                        :key="`${selectArticle.id}-${i}-${j}`"
+                        :index="`${i}-${j}`"
+                        :sentence="sentence"
+                        :active="false"
+                        :play="play"
+                        :show-play-button="true"
+                      />
+
+                      <div v-if="showTranslate && selectArticle.textTranslate" class="reader-flow-trans">
+                        <template v-if="paragraphCount === 1">{{ selectArticle.textTranslate }}</template>
+                        <template v-else>{{ selectArticle.textTranslate.split('\n\n')[i] }}</template>
+                      </div>
                     </div>
 
-                    <div class="mt-2 text-2xl" v-if="selectArticle?.question?.text">
-                      <div class="inline-flex items-center gap-1 flex-wrap">
-                        <span>Question:</span>
+                    <div class="article-quote" v-if="selectArticle?.quote?.text">
+                      <div class="article-quote__text">
                         <ClickableEnglishText
-                          :text="selectArticle?.question?.text"
+                          :text="selectArticle.quote.text"
                           word=""
                           :dictation="false"
                           :high-light="false"
                         />
-                        <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleQuestionAudio" />
+                        <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleQuoteAudio" />
                       </div>
-                      <div
-                        class="text-xl color-translate-second"
-                        v-if="showTranslate && (displayMode !== 'card' || shouldShowInlineTranslation)"
-                      >
-                        {{ $t('question') }}: {{ selectArticle?.question?.translate }}
+                      <div class="article-quote__translate" v-if="showTranslate && selectArticle?.quote?.translate">
+                        {{ selectArticle?.quote?.translate }}
                       </div>
                     </div>
+                  </article>
+
+                </div>
+
+                <section v-if="currentPractice.length" class="study-record">
+                  <div class="study-record__head">
+                    <h3>{{ $t('study_record') }}</h3>
+                    <span>{{ $t('total_study_time') }} · {{ msToHourMinute(total(currentPractice, 'spend')) }}</span>
                   </div>
-
-                  <div
-                    class="article-content mt-6"
-                    :class="[showTranslate && displayMode !== 'card' && 'tall']"
-                    ref="articleWrapperRef"
-                  >
-                    <article>
-                      <div class="mb-10" v-for="(sections, i) in selectArticle.sections">
-                        <TypingSentenceItem
-                          :class="displayMode === 'line' && 'block'"
-                          v-for="(sentence, j) in sections"
-                          :key="`${selectArticle.id}-${i}-${j}`"
-                          :index="`${i}-${j}`"
-                          :sentence="sentence"
-                          :active="false"
-                          :play="play"
-                          :show-play-button="true"
-                        />
-
-                        <!-- 当 card 模式且段落数 > 1 时，在每个段落下显示对应译文 -->
-                        <div
-                          v-if="shouldShowInlineTranslation && showTranslate && selectArticle.textTranslate"
-                          class="trans-row text-xl color-translate-second mt-2 mb-10"
-                        >
-                          <div v-if="selectArticle.textTranslate.split('\n\n')[i]">
-                            {{ selectArticle.textTranslate.split('\n\n')[i] }}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div class="text-right italic">
-                        <div
-                          class="inline-flex items-center gap-1 justify-end flex-wrap"
-                          v-if="selectArticle?.quote?.text"
-                        >
-                          <ClickableEnglishText
-                            class="text-2xl"
-                            :text="selectArticle.quote.text"
-                            word=""
-                            :dictation="false"
-                            :high-light="false"
-                          />
-                          <VolumeIcon :simple="true" :title="$t('play')" :cb="playArticleQuoteAudio" />
-                        </div>
-                        <div
-                          class="trans-row text-xl color-translate-second"
-                          v-if="
-                            selectArticle?.quote?.translate &&
-                            showTranslate &&
-                            (displayMode !== 'card' || shouldShowInlineTranslation)
-                          "
-                        >
-                          {{ selectArticle?.quote?.translate }}
-                        </div>
-                      </div>
-                    </article>
-
-                    <template v-if="showTranslate && selectArticle.textTranslate">
-                      <div class="translate color-translate-second" v-if="displayMode !== 'card'">
-                        <div
-                          class="break-words w-full section"
-                          v-for="(t, i) in selectArticle.textTranslate.split('\n\n')"
-                        >
-                          <div v-for="(w, j) in t.split('\n')" :class="`row translate-${i}-${j}`" :key="`${i}-${j}`">
-                            <span class="space"></span>
-                            <span>{{ w }}</span>
-                          </div>
-                        </div>
-                      </div>
-                      <template v-else>
-                        <!-- 当段落数 <= 1 时，保持原样在文章末尾显示译文 -->
-                        <template v-if="!shouldShowInlineTranslation">
-                          <div class="line my-10"></div>
-                          <div class="text-xl line-height-normal space-y-5">
-                            <div class="mt-2" v-if="selectArticle?.question?.translate">
-                              问题: {{ selectArticle?.question?.translate }}
-                            </div>
-                            <div class="trans-row" v-for="t in selectArticle.textTranslate.split('\n\n')">{{ t }}</div>
-                            <div class="trans-row text-right italic">{{ selectArticle?.quote?.translate }}</div>
-                          </div>
-                        </template>
-                      </template>
-                    </template>
+                  <div class="study-record__row" v-for="(i, idx) in currentPractice" :key="idx">
+                    <span>{{ _dateFormat(i.startDate) }}</span>
+                    <span>{{ msToHourMinute(i.spend) }}</span>
                   </div>
-                  <template v-if="currentPractice.length">
-                    <div class="line my-10"></div>
-                    <div class="font-family text-base pr-2">
-                      <div class="text-2xl font-bold">{{ $t('study_record') }}</div>
-                      <div class="mt-1 mb-3">
-                        {{ $t('total_study_time') }}：{{ msToHourMinute(total(currentPractice, 'spend')) }}
-                      </div>
-                      <div
-                        class="item border border-item border-solid mt-2 p-2 bg-[var(--bg-history)] rounded-md flex justify-between"
-                        v-for="i in currentPractice"
-                      >
-                        <span class="color-gray">{{ _dateFormat(i.startDate) }}</span>
-                        <span>{{ msToHourMinute(i.spend) }}</span>
-                      </div>
-                    </div>
+                </section>
+              </div>
+
+              <div class="reader-toolbar">
+                <div class="reader-toolbar__audio">
+                  <template v-if="selectArticle.audioSrc || selectArticle.audioFileId">
+                    <ArticleAudio
+                      ref="audioRef"
+                      :article="selectArticle"
+                      @update-speed="handleSpeedUpdate"
+                      @update-volume="handleVolumeUpdate"
+                      :autoplay="settingStore.articleAutoPlayNext && startPlay"
+                      @ended="next"
+                    />
+                    <label class="autoplay-toggle">
+                      <span>{{ $t('play_next_after_end') }}</span>
+                      <Switch v-model="settingStore.articleAutoPlayNext" />
+                    </label>
                   </template>
                 </div>
-                <div
-                  v-if="selectArticle.audioSrc || selectArticle.audioFileId"
-                  class="border-t-1 border-t-gray-300 border-solid border-0 center gap-2 pt-4"
-                >
-                  <ArticleAudio
-                    ref="audioRef"
-                    :article="selectArticle"
-                    @update-speed="handleSpeedUpdate"
-                    @update-volume="handleVolumeUpdate"
-                    :autoplay="settingStore.articleAutoPlayNext && startPlay"
-                    @ended="next"
-                  />
-                  <div class="flex items-center gap-2">
-                    <span>{{ $t('play_next_after_end') }}</span>
-                    <Switch v-model="settingStore.articleAutoPlayNext" />
-                    <BaseIcon :title="$t('toggle_translation')" @click="showTranslate = !showTranslate">
-                      <IconPhTranslate v-if="showTranslate" />
-                      <IconFluentTranslateOff16Regular v-else />
-                    </BaseIcon>
-                    <BaseIcon
-                      :title="$t('line_by_line')"
-                      :active="displayMode === 'inline'"
-                      @click="displayMode = 'inline'"
-                    >
-                      <IconFluentTextPositionThrough20Regular />
-                    </BaseIcon>
-                    <BaseIcon :title="$t('single_line')" :active="displayMode === 'line'" @click="displayMode = 'line'">
-                      <IconFluentTextAlignLeft16Regular />
-                    </BaseIcon>
-                    <BaseIcon :title="$t('comparison')" :active="displayMode === 'card'" @click="displayMode = 'card'">
-                      <IconFluentAlignSpaceFitVertical20Regular />
-                    </BaseIcon>
-                  </div>
+                <div class="reader-toolbar__controls">
+                  <BaseIcon :title="$t('toggle_translation')" :active="showTranslate" @click="showTranslate = !showTranslate">
+                    <IconPhTranslate v-if="showTranslate" aria-hidden="true" />
+                    <IconFluentTranslateOff16Regular v-else aria-hidden="true" />
+                  </BaseIcon>
+                  <BaseIcon
+                    :title="$t('line_by_line')"
+                    :active="displayMode === 'inline'"
+                    @click="displayMode = 'inline'"
+                  >
+                    <IconFluentTextPositionThrough20Regular aria-hidden="true" />
+                  </BaseIcon>
+                  <BaseIcon :title="$t('single_line')" :active="displayMode === 'line'" @click="displayMode = 'line'">
+                    <IconFluentTextAlignLeft16Regular aria-hidden="true" />
+                  </BaseIcon>
+                  <BaseIcon :title="$t('comparison')" :active="displayMode === 'card'" @click="displayMode = 'card'">
+                    <IconFluentAlignSpaceFitVertical20Regular aria-hidden="true" />
+                  </BaseIcon>
                 </div>
-              </template>
+              </div>
             </template>
-            <Empty v-else />
-          </div>
-        </div>
+          </template>
+          <Empty v-else />
+        </main>
       </div>
-      <div class="" v-else>
-        <div class="dict-header flex justify-between items-center relative">
-          <BackIcon class="dict-back z-2" @click="formClose" />
-          <div class="dict-title absolute text-2xl text-align-center w-full">
-            {{ isAdd ? $t('create_book') : $t('edit_book') }}
+    </div>
+
+    <div v-else class="edit-shell">
+      <header class="reader-header">
+        <div class="reader-header__lead">
+          <button type="button" class="reader-back" :title="$t('back')" :aria-label="$t('back')" @click="formClose">
+            <IconFluentArrowLeft20Regular width="18" aria-hidden="true" />
+          </button>
+          <div class="reader-header__titles">
+            <span class="reader-eyebrow">{{ $t('my_books') }}</span>
+            <h1 class="reader-title">{{ isAdd ? $t('create_book') : $t('edit_book') }}</h1>
           </div>
         </div>
-        <div class="center">
-          <EditBook
-            :is-add="isAdd"
-            :is-book="true"
-            :initial-data="_copyData"
-            @close="formClose"
-            @submit="handleSubmit"
-          />
-        </div>
+      </header>
+      <div class="edit-card">
+        <EditBook
+          :is-add="isAdd"
+          :is-book="true"
+          :initial-data="_copyData"
+          @close="formClose"
+          @submit="handleSubmit"
+        />
       </div>
     </div>
   </div>
@@ -587,74 +602,607 @@ function play(sentence: Sentence, onEnd: () => void) {
 </template>
 
 <style scoped lang="scss">
-.dict-detail-card {
-  height: calc(100vh - 3rem);
+.book-reader-page {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  padding: 22px 32px 32px;
+  color: var(--ink);
 }
 
-.dict-header {
-  gap: 0.5rem;
+.reader-shell,
+.edit-shell {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1280px;
+  min-height: calc(100vh - 54px);
+  margin: 0 auto;
 }
 
-.dict-actions {
+.reader-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex-wrap: wrap;
+  gap: 12px 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hairline);
 }
 
-// 打字式显示模式样式（复用 TypingArticle 的样式）
-$translate-lh: 3.2;
-$article-lh: 2.4;
+.reader-header__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.reader-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+}
+
+.reader-header__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.reader-eyebrow {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.reader-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.reader-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.action-quiet {
+  color: var(--ink-faint) !important;
+  font-size: 12.5px;
+}
+
+.btn-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.reader-body {
+  display: grid;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr);
+  gap: 28px;
+  flex: 1;
+  min-height: 0;
+  padding-top: 22px;
+}
+
+.toc-pane {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: calc(100vh - 150px);
+  padding: 12px 10px 10px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
+}
+
+.toc-pane__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 10px;
+  border-bottom: 1px solid var(--hairline-soft);
+  margin-bottom: 10px;
+}
+
+.toc-pane__title {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.toc-pane__count {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.toc-close-wrap {
+  display: none;
+  margin-left: auto;
+}
+
+.toc-backdrop {
+  display: none;
+}
+
+.reading-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.toc-trigger {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 36px;
+  margin-bottom: 14px;
+  padding: 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  line-height: 1.4;
+  cursor: pointer;
+
+  &__count {
+    color: var(--ink-faint);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+  }
+}
+
+.article-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 8px 80px 2px;
+  scrollbar-width: thin;
+}
+
+.article-head {
+  padding-bottom: 14px;
+}
+
+.article-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.article-title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+
+.article-title-translate {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.article-question {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+}
+
+.article-question__label {
+  margin-bottom: 4px;
+  color: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.article-question__text {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+.article-question__translate {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.65;
+}
 
 .article-content {
   position: relative;
-  font-size: 1.6rem;
+  font-size: 20px;
   line-height: 1;
+  color: var(--ink);
 
-  &.tall {
-    line-height: $article-lh;
-    color: var(--color-article);
-  }
-
-  .article-row {
-    word-break: keep-all;
-    word-wrap: break-word;
-    white-space: pre-wrap;
-  }
-
-  .trans-row {
-    @apply cn-article-family font-bold;
+  &.is-tall {
+    line-height: 2.1;
   }
 
   article {
-    @apply en-article-family;
+    font-family: var(--font-en);
   }
+}
 
-  .translate {
-    @apply absolute top-0 left-0 h-full w-full text-xl pointer-events-none font-bold cn-article-family;
-    line-height: $translate-lh;
-    letter-spacing: 0.2rem;
+.article-section {
+  margin-bottom: 22px;
+}
 
-    .row {
-      @apply absolute left-0 w-full opacity-0 transition-all duration-300;
-    }
+.article-quote {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline-soft);
+  text-align: right;
+}
+
+.article-quote__text {
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 20px;
+  font-style: italic;
+  line-height: 1.5;
+}
+
+.article-quote__translate {
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.reader-flow-trans {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--paper-sunken) 55%, transparent);
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.75;
+  text-align: left;
+}
+
+.translate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  color: var(--ink-faint);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 3.4;
+  letter-spacing: 0.02em;
+
+  .row {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    opacity: 0;
+    transition: all 0.25s ease;
   }
 }
 
 .space {
-  @apply inline-block w-2 transition-all duration-300;
+  display: inline-block;
+  width: 8px;
 }
 
-.sentence-translate-mobile {
-  display: none;
-  margin-top: 0.4rem;
-  font-size: 0.9rem;
+.book-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 12px 0;
+}
+
+.book-intro__cover {
+  width: 128px;
+  border-radius: 4px 10px 10px 4px;
+}
+
+.book-intro__title {
+  margin: 4px 0 10px;
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.book-intro__desc {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.book-intro__meta {
+  margin-top: 16px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.study-record {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+}
+
+.study-record__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+
+  h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--ink-faint);
+    font-size: 11.5px;
+  }
+}
+
+.study-record__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline-soft);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  span:first-child {
+    color: var(--ink-faint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+}
+
+.reader-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-sheet);
+}
+
+.reader-toolbar__audio {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-width: 0;
+}
+
+.reader-toolbar__controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.autoplay-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
   line-height: 1.4;
-  color: var(--color-font-3);
-  font-family: var(--zh-article-family);
-  word-break: break-word;
+  white-space: nowrap;
 }
 
-.tall {
-  :deep(.sentence-item) {
-    line-height: 2;
+.edit-card {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  margin: 26px auto 0;
+  padding: 24px 26px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-sheet);
+}
+
+@media (max-width: 1080px) {
+  .book-reader-page {
+    padding: 18px 24px 28px;
+  }
+
+  .reader-body {
+    grid-template-columns: minmax(230px, 260px) minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .book-reader-page {
+    min-height: calc(100dvh - 58px);
+    padding: 14px 16px 28px;
+  }
+
+  .reader-shell,
+  .edit-shell {
+    min-height: calc(100dvh - 100px);
+  }
+
+  .reader-actions {
+    width: 100%;
+  }
+
+  .reader-actions :deep(.base-button) {
+    min-height: 44px;
+  }
+
+  .reader-body {
+    display: block;
+    padding-top: 16px;
+  }
+
+  .toc-pane {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1002;
+    width: min(22rem, 88vw);
+    max-height: none;
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+    transform: translateX(102%);
+    transition: transform 0.22s ease;
+    box-shadow: var(--shadow-dialog);
+
+    &.is-open {
+      transform: translateX(0);
+    }
+  }
+
+  .toc-close-wrap {
+    display: inline-flex;
+  }
+
+  .toc-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    background: var(--backdrop);
+  }
+
+  .toc-trigger {
+    display: inline-flex;
+  }
+
+  .article-scroll {
+    overflow: visible;
+    padding: 4px 0 90px;
+  }
+
+  .article-title {
+    font-size: 27px;
+  }
+
+  .article-content {
+    font-size: 18px;
+  }
+
+  .reader-toolbar {
+    position: sticky;
+    bottom: 10px;
+    z-index: 30;
+  }
+
+  .reader-toolbar__controls :deep(.icon-wrapper) {
+    width: 44px;
+    height: 44px;
+  }
+
+  .reader-back {
+    width: 44px;
+    height: 44px;
+  }
+
+  .edit-card {
+    padding: 18px 16px;
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .reader-title {
+    font-size: 21px;
+  }
+
+  .article-title-row {
+    align-items: center;
+  }
+
+  .article-title {
+    font-size: 24px;
+  }
+
+  .book-intro {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-back,
+  .toc-pane,
+  .translate .row {
+    transition-duration: 0.01ms;
   }
 }
 </style>

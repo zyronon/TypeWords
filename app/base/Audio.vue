@@ -508,7 +508,7 @@ defineExpose({ audioRef })
   --audio-thumb-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   --audio-volume-thumb-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   --audio-speed-button-border: rgba(255, 255, 255, 0.3);
-  --audio-error-bg: #f56c6c;
+  --audio-error-bg: var(--red);
   --height: 32px;
   --gap: 8px;
 

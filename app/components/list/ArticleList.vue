@@ -78,42 +78,39 @@ defineExpose({ scrollToBottom, scrollToItem })
 <template>
   <div class="list">
     <div class="search">
-      <BaseInput clearable v-model="searchKey" placeholder="标题/序号">
+      <BaseInput clearable v-model="searchKey" :placeholder="$t('search_article_placeholder')">
         <template #subfix>
-          <IconFluentSearch24Regular class="text-lg text-gray" />
+          <IconFluentSearch20Regular class="search-icon" aria-hidden="true" />
         </template>
       </BaseInput>
     </div>
-    <BaseList ref="listRef" @click="(e: any) => emit('click', e)" :list="localList" v-bind="$attrs">
+    <BaseList ref="listRef" gutter="symmetric" @click="(e: any) => emit('click', e)" :list="localList" v-bind="$attrs">
       <template v-slot="{ item, index, active }">
-        <div class="common-list-item" :class="{ active }">
-          <div class="left">
-            <div class="title-wrapper">
-              <div class="item-title">
-                <div class="name">
-                  <span class="text-sm text-gray-500" v-if="index != undefined">
-                    {{ item.id == -1 ? '' : (searchKey ? (item._origIndex! + (showDesc ? 0 : 1)) : index - (showDesc ? 1 : 0)) + '.' }}
-                  </span>
-                  {{ item.title }}
-                </div>
-              </div>
-              <div class="item-sub-title" v-if="item.titleTranslate && showTranslate">
-                <div class="item-translate">{{ ` ${item.titleTranslate}` }}</div>
-              </div>
+        <div class="article-row" :class="{ 'is-active': active }" :aria-current="active ? 'true' : undefined">
+          <div class="article-row__main">
+            <div class="article-row__head">
+              <span class="article-row__index">
+                {{
+                  item.id == -1
+                    ? '—'
+                    : (searchKey ? item._origIndex! + (showDesc ? 0 : 1) : index - (showDesc ? 1 : 0)) + '.'
+                }}
+              </span>
+              <span class="article-row__title">{{ item.title }}</span>
+            </div>
+            <div class="article-row__translate" v-if="item.titleTranslate && showTranslate">
+              {{ item.titleTranslate }}
             </div>
           </div>
-          <div class="right">
+          <div class="article-row__actions">
             <BaseIcon
               :class="!isArticleCollect(item) ? 'collect' : 'fill'"
               @click.stop="toggleArticleCollect(item)"
               :title="!isArticleCollect(item) ? $t('collect') : $t('uncollect')"
             >
-              <IconFluentStar16Regular v-if="!isArticleCollect(item)" />
-              <IconFluentStar16Filled v-else />
+              <IconFluentStar16Regular v-if="!isArticleCollect(item)" aria-hidden="true" />
+              <IconFluentStar16Filled v-else aria-hidden="true" />
             </BaseIcon>
-            <!--            <BaseIcon title="可播放音频" v-if="item.audioSrc || item.audioFileId" noBg>-->
-            <!--              <IconBxVolumeFull class="opacity-100! color-gray" />-->
-            <!--            </BaseIcon>-->
           </div>
         </div>
       </template>
@@ -125,18 +122,146 @@ defineExpose({ scrollToBottom, scrollToItem })
 .list {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 12px;
   flex: 1;
+  min-height: 0;
+  min-width: 0;
   overflow: hidden;
+}
 
-  .search {
-    box-sizing: border-box;
-    width: 100%;
-    padding-right: var(--space);
+.search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 8px;
+
+  :deep(.base-input) {
+    min-height: 36px;
+    background: var(--paper);
+  }
+}
+
+.search-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-faint);
+}
+
+.article-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 10px;
+  border-radius: var(--radius-md);
+  color: var(--ink);
+  transition:
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
   }
 
-  .translate {
-    font-size: 1rem;
+  &.is-active {
+    background: var(--green-wash);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent);
+
+    .article-row__title {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .article-row__index {
+      color: var(--green);
+    }
+  }
+}
+
+.article-row__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.article-row__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.article-row__index {
+  flex: 0 0 26px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.9;
+  text-align: right;
+}
+
+.article-row__title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.article-row__translate {
+  padding-left: 34px;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.article-row__actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+
+  :deep(.icon-wrapper) {
+    width: 30px;
+    height: 30px;
+    color: var(--ink-faint);
+  }
+
+  :deep(svg) {
+    width: 15px;
+    height: 15px;
+  }
+
+  :deep(.fill) {
+    color: var(--green);
+  }
+}
+
+@media (max-width: 720px) {
+  .search {
+    padding: 0;
+  }
+
+  .article-row {
+    padding: 10px 8px;
+  }
+
+  .article-row__actions :deep(.icon-wrapper) {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article-row {
+    transition-duration: 0.01ms;
   }
 }
 </style>

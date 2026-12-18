@@ -3,9 +3,8 @@
  * WordMetaPanel — 只读元信息面板
  *
  * 从 TypeWord 拆出，负责纯展示（不承载输入逻辑）：
- * - 音标行（phonetic0/phonetic1 + 发音 VolumeIcon）
  * - 翻译区（TranslationList）
- * - 例句列表（ClickableEnglishText + VolumeIcon 只读展示）
+ * - 例句列表（TypingSentence）
  * - 短语列表
  * - 近义词 / 词源 / 关联词
  */
@@ -135,7 +134,6 @@ function onCompleteSentence(text: string) {
   } else {
     activeSentenceIndex = -1
     emit('complete')
-    // Toast.success('句子练习完成')
   }
 }
 
@@ -148,24 +146,24 @@ defineExpose({ startPracticeSentence, playSentence })
 
 <template>
   <div class="word-meta">
-    <!-- 翻译区 -->
-    <template v-if="word?.trans?.length">
-      <div class="translate flex flex-col items-center gap-2 my-2" v-opacity:noAnim="showTranslation">
+    <!-- 释义 -->
+    <section v-if="word?.trans?.length" class="meta-section meta-section--translation" v-opacity:noAnim="showTranslation">
+      <div class="translate">
         <TranslationList :word="word" :showFull="!effective.isWordMasked" />
       </div>
-    </template>
+    </section>
 
-    <!-- 例句列表 -->
-    <template v-if="word?.sentences?.length">
-      <div v-opacity="showDetails">
-        <div class="line-white my-2"></div>
+    <!-- 例句 -->
+    <section v-if="word?.sentences?.length" class="meta-section" v-opacity="showDetails">
+      <div class="meta-label">{{ $t('example_sentences') }}</div>
+      <div class="meta-body sentence-list">
         <div
+          v-for="(i, j) in word.sentences"
+          :key="i.c"
           class="sentence-typing"
           :class="{
             'sentence-highlight': highlightedSentenceIndex === j || activeSentenceIndex === j,
           }"
-          v-for="(i, j) in word.sentences"
-          :key="i.c"
         >
           <TypingSentence
             :ref="el => setRef(j, el)"
@@ -181,95 +179,76 @@ defineExpose({ startPracticeSentence, playSentence })
           />
         </div>
       </div>
-    </template>
+    </section>
 
-    <!-- 短语列表 -->
-    <template v-if="word?.phrases?.length">
-      <div v-opacity="showDetails">
-        <div class="line-white my-2"></div>
-        <div class="flex">
-          <div class="label">{{ $t('phrases') }}</div>
-          <div class="flex flex-col">
-            <div class="flex items-center gap-4" v-for="(item, index) in word.phrases" :key="index">
-              <div class="flex gap-space items-center">
-                <ClickableEnglishText class="en" :text="item.c" :word="word.word" :dictation="effective.isWordMasked" />
-                <VolumeIcon :simple="false" title="发音" @click.stop="() => playTtsWithGuide(item.c)" />
-              </div>
-              <div class="anim" v-opacity="showTranslation">
-                {{ item.cn }}
-              </div>
-            </div>
+    <!-- 短语 -->
+    <section v-if="word?.phrases?.length" class="meta-section" v-opacity="showDetails">
+      <div class="meta-label">{{ $t('phrases') }}</div>
+      <div class="meta-body meta-stack">
+        <div v-for="(item, index) in word.phrases" :key="index" class="phrase-row">
+          <div class="phrase-main">
+            <ClickableEnglishText class="en" :text="item.c" :word="word.word" :dictation="effective.isWordMasked" />
+            <VolumeIcon
+              class="inline-volume"
+              :simple="true"
+              :title="$t('word_pronunciation')"
+              @click.stop="() => playTtsWithGuide(item.c)"
+            />
           </div>
+          <div class="meta-translation" v-opacity="showTranslation">{{ item.cn }}</div>
         </div>
       </div>
-    </template>
+    </section>
 
     <!-- 近义词 -->
-    <template v-if="word?.synos?.length">
-      <div v-opacity="showDetails">
-        <div class="line-white my-2"></div>
-        <div class="flex">
-          <div class="label">{{ $t('synonyms') }}</div>
-          <div class="flex flex-col gap-3">
-            <div class="flex" v-for="item in word.synos">
-              <div class="pos en">{{ item.pos }}</div>
-              <div>
-                <div v-opacity="showTranslation">
-                  {{ item.cn }}
-                </div>
-                <div>
-                  <template v-for="(i, j) in item.ws" :key="j">
-                    <ClickableWord class="en" :word="i" />
-                    <span v-if="j !== item.ws.length - 1"> / </span>
-                  </template>
-                </div>
-              </div>
+    <section v-if="word?.synos?.length" class="meta-section" v-opacity="showDetails">
+      <div class="meta-label">{{ $t('synonyms') }}</div>
+      <div class="meta-body meta-stack">
+        <div v-for="(item, index) in word.synos" :key="index" class="syno-row">
+          <span class="pos en">{{ item.pos }}</span>
+          <div class="syno-body">
+            <div class="meta-translation" v-opacity="showTranslation">{{ item.cn }}</div>
+            <div class="syno-words">
+              <template v-for="(i, j) in item.ws" :key="j">
+                <ClickableWord class="en" :word="i" />
+                <span v-if="j !== item.ws.length - 1" class="slash">/</span>
+              </template>
             </div>
           </div>
         </div>
       </div>
-    </template>
+    </section>
 
     <!-- 词源 / 关联词 -->
     <template v-if="settingStore.showEtymologyAndRelWords">
-      <template v-if="word?.etymology?.length">
-        <div v-opacity="showEtymology">
-          <div class="line-white my-2"></div>
-          <div class="flex">
-            <div class="label">{{ $t('etymology') }}</div>
-            <div>
-              <div v-for="item in word.etymology">
-                <div>{{ item.t }}</div>
-                <div>{{ item.d }}</div>
-              </div>
-            </div>
+      <section v-if="word?.etymology?.length" class="meta-section" v-opacity="showEtymology">
+        <div class="meta-label">{{ $t('etymology') }}</div>
+        <div class="meta-body meta-stack">
+          <div v-for="(item, index) in word.etymology" :key="index" class="etymology-row">
+            <div class="etymology-term">{{ item.t }}</div>
+            <div class="etymology-desc">{{ item.d }}</div>
           </div>
         </div>
-      </template>
+      </section>
 
-      <template v-if="word?.relWords?.root">
-        <div v-opacity="showEtymology">
-          <div class="line-white my-2"></div>
-          <div class="flex">
-            <div class="label">{{ $t('related_words') }}</div>
-            <div class="flex flex-col">
-              <div v-if="word.relWords.root">
-                {{ $t('word_root') }}：
-                <ClickableWord class="en" :word="word.relWords.root" />
-              </div>
-              <div class="flex" v-for="item in word.relWords.rels">
-                <div class="pos">{{ item.pos }}</div>
-                <div>
-                  <div class="flex items-center gap-4" v-for="itemj in item.words">
-                    <ClickableWord class="en" :word="itemj.c" />
-                    <div class="cn">{{ itemj.cn }}</div>
-                  </div>
-                </div>
+      <section v-if="word?.relWords?.root" class="meta-section" v-opacity="showEtymology">
+        <div class="meta-label">{{ $t('related_words') }}</div>
+        <div class="meta-body meta-stack">
+          <div class="root-row">
+            <span class="root-label">{{ $t('word_root') }}</span>
+            <ClickableWord class="en" :word="word.relWords.root" />
+          </div>
+          <div v-for="(item, index) in word.relWords.rels" :key="index" class="syno-row">
+            <div class="pos">{{ item.pos }}</div>
+            <div class="syno-body">
+              <div v-for="(itemj, j) in item.words" :key="j" class="rel-word-row">
+                <ClickableWord class="en" :word="itemj.c" />
+                <div class="meta-translation">{{ itemj.cn }}</div>
               </div>
             </div>
           </div>
         </div>
-      </template>
+      </section>
     </template>
   </div>
 </template>
@@ -277,50 +256,223 @@ defineExpose({ startPracticeSentence, playSentence })
 <style scoped lang="scss">
 .word-meta {
   width: 100%;
+  color: var(--ink);
+}
 
-  .label {
-    width: 7rem;
-    padding-top: 0.2rem;
-    flex-shrink: 0;
+.meta-section {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 16px 0;
+  border-top: 1px solid var(--hairline-soft);
+
+  &:first-child {
+    border-top: 0;
+    padding-top: 8px;
   }
 
-  .sentence {
-    @apply rounded-lg px-3 py-2 -mx-3;
-    background: transparent;
-    transition:
-      background-color 0.3s ease,
-      box-shadow 0.3s ease;
-  }
+  &--translation {
+    justify-content: center;
+    padding: 14px 0 16px;
 
-  .sentence-typing {
-    @apply rounded-lg px-3 py-1 -mx-3;
-    background: transparent;
-    transition:
-      background-color 0.3s ease,
-      box-shadow 0.3s ease;
-  }
-
-  .sentence-highlight {
-    background: color-mix(in srgb, var(--color-link) 10%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-link) 25%, transparent);
+    .translate {
+      width: 100%;
+    }
   }
 }
 
-@media (max-width: 768px) {
-  .word-meta {
-    .label {
-      @apply w-unset mr-2;
-    }
+.meta-label {
+  flex: 0 0 84px;
+  padding-top: 2px;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.7;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 
-    :deep(.pos) {
-      @apply w-unset mr-2 min-w-unset;
-    }
+.meta-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meta-translation {
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.sentence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sentence-typing {
+  margin: 0 -8px;
+  padding: 2px 8px;
+  border-radius: var(--radius-md);
+  background: transparent;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.sentence-highlight {
+  background: var(--green-wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 22%, transparent);
+}
+
+.phrase-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.phrase-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.inline-volume {
+  flex-shrink: 0;
+  width: 28px !important;
+  height: 28px !important;
+  margin-left: -4px;
+  color: var(--ink-faint);
+
+  :deep(svg) {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.syno-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pos {
+  flex: 0 0 34px;
+  min-width: 0;
+  padding: 0;
+  color: var(--green);
+  font-family: var(--font-en);
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.7;
+}
+
+.syno-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.syno-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.slash {
+  color: var(--ink-faint);
+}
+
+.etymology-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.etymology-term {
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.etymology-desc {
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.root-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 15px;
+}
+
+.root-label {
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.rel-word-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+@media (max-width: 720px) {
+  .meta-section {
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 0;
+  }
+
+  .meta-label {
+    flex-basis: auto;
+    padding-top: 0;
+  }
+
+  .meta-section--translation {
+    align-items: center;
+  }
+
+  .pos {
+    flex-basis: 30px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .word-meta .sentence,
-  .word-meta .sentence-typing {
+  .sentence-typing {
     transition-duration: 0.01ms;
   }
 }

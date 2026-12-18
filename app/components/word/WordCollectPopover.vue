@@ -150,13 +150,19 @@ useDisableEventListener(() => wordCollectPickerState.visible)
         :style="positionStyle"
         @click.stop
       >
-        <div class="font-medium mb-2 pr-1">{{ $t('collect_to_dict') }}</div>
+        <div class="popover-title">{{ $t('collect_to_dict') }}</div>
 
         <div v-if="dictList.length" class="dict-list">
-          <div v-for="(dict, index) in dictList" :key="dict.id" class="dict-item" @click="selectDict(dict)">
+          <button
+            v-for="(dict, index) in dictList"
+            :key="dict.id"
+            type="button"
+            class="dict-item"
+            @click="selectDict(dict)"
+          >
             <span class="dict-name">{{ dict.name }}</span>
-            <span v-if="index < 9" class="dict-shortcut">{{ $t('shortcut') }} {{ index + 1 }}</span>
-          </div>
+            <span v-if="index < 9" class="dict-shortcut">{{ index + 1 }}</span>
+          </button>
         </div>
 
         <div class="popover-footer" :class="{ 'has-divider': dictList.length }">
@@ -181,10 +187,10 @@ useDisableEventListener(() => wordCollectPickerState.visible)
               <IconFluentCheckmark16Regular />
             </BaseIcon>
           </div>
-          <div v-else class="add-dict-btn" @click="startCreating">
-            <IconFluentAdd16Regular class="text-base" />
+          <button v-else type="button" class="add-dict-btn" @click="startCreating">
+            <IconFluentAdd16Regular width="16" aria-hidden="true" />
             <span>{{ $t('add_custom_dict') }}</span>
-          </div>
+          </button>
         </div>
       </div>
     </Transition>
@@ -195,19 +201,34 @@ useDisableEventListener(() => wordCollectPickerState.visible)
 .word-collect-popover {
   position: fixed;
   z-index: 10001;
-  min-width: 12rem;
-  max-width: 18rem;
-  background: var(--color-tooltip-bg);
-  border: 1px solid var(--color-item-border);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-sizing: border-box;
+  min-width: 13rem;
+  max-width: min(19rem, calc(100vw - 16px));
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
   pointer-events: auto;
+}
+
+.popover-title {
+  margin-bottom: 8px;
+  padding: 0 4px;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .dict-list {
   display: flex;
   flex-direction: column;
+  gap: 1px;
   max-height: 16rem;
   overflow-y: auto;
   overflow-x: hidden;
@@ -217,19 +238,23 @@ useDisableEventListener(() => wordCollectPickerState.visible)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.375rem;
-  background: transparent;
-  color: var(--color-main-text);
-  cursor: pointer;
-  text-align: left;
-  transition: background-color 0.3s;
+  gap: 8px;
   box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 
   &:hover {
-    background-color: var(--color-fourth);
+    background: var(--paper-sunken);
 
     .dict-shortcut {
       opacity: 1;
@@ -246,50 +271,66 @@ useDisableEventListener(() => wordCollectPickerState.visible)
 
 .dict-shortcut {
   flex-shrink: 0;
-  color: var(--color-gray);
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.15s ease;
 }
 
 .popover-footer {
   &.has-divider {
-    margin-top: 0.375rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--color-item-border);
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--hairline-soft);
   }
 }
 
 .add-dict-btn {
   display: flex;
   align-items: center;
-  gap: 0.375rem;
-  width: 100%;
-  padding: 0.25rem 0.5rem;
-  border: none;
-  border-radius: 0.375rem;
-  background: transparent;
-  color: var(--color-gray);
-  cursor: pointer;
+  gap: 6px;
   box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
   transition:
-    background-color 0.3s,
-    color 0.3s;
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    background-color: var(--color-fourth);
-    color: var(--color-main-text);
+    background: var(--paper-sunken);
+    color: var(--green);
   }
 }
 
 .create-row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 6px;
 }
 
 .action-btn {
   flex-shrink: 0;
+  width: 32px !important;
+  height: 32px !important;
   cursor: pointer;
 
   &.disabled {
@@ -306,5 +347,27 @@ useDisableEventListener(() => wordCollectPickerState.visible)
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+@media (max-width: 720px) {
+  .dict-item,
+  .add-dict-btn {
+    min-height: 44px;
+  }
+
+  .action-btn {
+    width: 44px !important;
+    height: 44px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active,
+  .dict-item,
+  .dict-shortcut,
+  .add-dict-btn {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

@@ -179,12 +179,12 @@ defineExpose({
       />
       <VolumeIcon
         ref="volumeIcon"
-        class="ml-1"
+        class="volume-btn"
         :title="getSentenceShortcut(index) ? `发音(${getSentenceShortcut(index)})` : '发音'"
         @click="emit('play')"
       />
     </div>
-    <div v-if="data.translate" v-opacity="showSentenceTranslation" class="mb-1">
+    <div v-if="data.translate" v-opacity="showSentenceTranslation" class="sentence-translate">
       {{ data.translate }}
     </div>
   </div>
@@ -193,11 +193,20 @@ defineExpose({
 <style scoped lang="scss">
 .typing-sentence {
   position: relative;
+  padding: 4px 0;
+
+  & + & {
+    border-top: 1px solid var(--hairline-soft);
+  }
 
   &.display {
     :deep(.sentence-item) {
-      color: unset;
-      font-family: unset;
+      color: var(--ink);
+      font-family: var(--font-en);
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 1.7;
+      letter-spacing: 0.005em;
     }
   }
 
@@ -206,5 +215,30 @@ defineExpose({
       font-size: 1.3em;
     }
   }
+}
+
+.volume-btn {
+  flex-shrink: 0;
+  width: 30px !important;
+  height: 30px !important;
+  color: var(--ink-faint);
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.sentence-translate {
+  margin-top: 3px;
+  padding-right: 32px;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  line-height: 1.7;
 }
 </style>

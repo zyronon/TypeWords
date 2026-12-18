@@ -105,7 +105,6 @@
 	"select_dict_to_start": "請選擇一本詞典開始學習",
 	"select_dict": "選擇詞典",
 	"change_progress": "更改进度",
-	"estimated_completion": "預計完成日期",
 	"current_progress": "當前進度",
 	"learned": "已學",
 	"completed_review_stage": "已學完，進入總複習階段",

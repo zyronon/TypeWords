@@ -5,8 +5,10 @@ import { useBaseStore } from '@/core/stores/base.ts'
 import { WordPracticeModeNameMap } from '@/core/config/env'
 import { useSettingStore } from '@/core/stores/setting.ts'
 import { getShufflePracticeWords, toShufflePracticeRange, type ShufflePracticeSetting } from '@/core/utils'
+import { useI18n } from 'vue-i18n'
 const Dialog = defineAsyncComponent(() => import('@/base/dialog/Dialog.vue'))
 
+const { t: $t } = useI18n()
 const MIN_RANGE_WORD_COUNT = 5
 const MIN_RANGE_GAP = MIN_RANGE_WORD_COUNT - 1
 
@@ -158,17 +160,17 @@ async function submit(setting: ShufflePracticeSetting) {
 async function confirm() {
   syncTotalWithRange()
   if (rangeWordCount < MIN_RANGE_WORD_COUNT) {
-    Toast.warning('随机区间至少需要5个单词')
+    Toast.warning($t('range_too_small'))
     return false
   }
   if (!num) {
-    Toast.warning('请设置随机数量')
+    Toast.warning($t('set_random_count'))
     return false
   }
 
   const result = getSelection()
   if (!result.available) {
-    Toast.warning('当前区间筛选后没有可用单词，请调整区间或忽略规则')
+    Toast.warning($t('no_available_words'))
     return false
   }
 
@@ -204,94 +206,415 @@ watch(
 </script>
 
 <template>
-  <Dialog v-model="model" :title="wordPracticeMode + '设置'" :footer="true" :padding="true" :onConfirm="confirm">
-    <div class="w-120 color-main">
-      <div class="center items-end mb-4">
-        从<span class="font-bold mx-2">{{ store.sdict.name }}</span
-        >的 <span class="font-bold mx-2">[{{ startNo }} - {{ endNo }}]</span>中<span>{{ wordPracticeMode }}</span>
-        <span class="target-number mx-2">{{ num }}</span
-        >个单词
+  <Dialog
+    v-model="model"
+    :title="$t('mode_settings_title', { mode: wordPracticeMode })"
+    :footer="true"
+    :padding="true"
+    :onConfirm="confirm"
+  >
+    <div class="shuffle-dialog">
+      <div class="shuffle-intro">
+        <div class="shuffle-intro__dict">
+          <div class="eyebrow">{{ wordPracticeMode }}</div>
+          <div class="shuffle-dict-name">{{ store.sdict.name }}</div>
+        </div>
+        <div class="shuffle-intro__stats">
+          <div class="intro-stat">
+            <span class="intro-stat__label">{{ $t('random_range') }}</span>
+            <span class="intro-stat__value">{{ startNo }}<small>–</small>{{ endNo }}</span>
+          </div>
+          <span class="intro-rule" aria-hidden="true"></span>
+          <div class="intro-stat">
+            <span class="intro-stat__label">{{ $t('random_count') }}</span>
+            <span class="intro-stat__value">{{ num }}<small>{{ $t('word_unit') }}</small></span>
+          </div>
+        </div>
       </div>
 
-      <div class="space-y-4">
-        <div class="flex items-start gap-space">
-          <span class="shrink-0 w-20">随机数量：</span>
-          <Slider
-            v-model="num"
-            show-input
-            show-text
-            class="mt-1"
-            :min="rangeWordCount ? 1 : 0"
-            :max="rangeWordCount"
-            :step="1"
-          />
+      <section class="shuffle-group">
+        <div class="shuffle-row-head">
+          <span class="shuffle-label">{{ $t('random_count') }}</span>
+        </div>
+        <Slider
+          v-model="num"
+          show-input
+          show-text
+          :min="rangeWordCount ? 1 : 0"
+          :max="rangeWordCount"
+          :step="1"
+        />
+      </section>
+
+      <section class="shuffle-group">
+        <div class="shuffle-row-head">
+          <span class="shuffle-label">{{ $t('random_range') }}</span>
+          <button
+            type="button"
+            class="range-input-toggle"
+            :class="{ 'is-open': showRangeInput }"
+            :aria-expanded="showRangeInput"
+            @click="showRangeInput = !showRangeInput"
+          >
+            <span>{{ $t('range_input') }}</span>
+            <IconFluentChevronDown16Regular class="range-input-toggle__icon" aria-hidden="true" />
+          </button>
         </div>
 
-        <div class="flex items-start gap-space">
-          <span class="shrink-0 w-20">随机范围：</span>
-          <div class="flex-1">
-            <Slider
-              v-model="rangeModel"
-              range
-              draggable-track
-              show-text
-              :min="1"
-              :max="wordCount || 1"
-              :step="1"
-              :min-gap="sliderMinGap"
-            />
-            <div class="text-sm mt-1" :class="rangeWordCount < MIN_RANGE_WORD_COUNT ? 'text-red-500' : 'text-gray-500'">
-              第 {{ displayRange.start || 0 }} 到 {{ displayRange.end || 0 }} 个，当前区间 {{ rangeWordCount }} 个单词
-            </div>
-          </div>
-          <BaseButton type="info" @click="showRangeInput = !showRangeInput">输入</BaseButton>
-        </div>
+        <Slider
+          v-model="rangeModel"
+          range
+          draggable-track
+          show-text
+          :min="1"
+          :max="wordCount || 1"
+          :step="1"
+          :min-gap="sliderMinGap"
+        />
 
-        <div class="flex items-center gap-space pl-24" v-if="showRangeInput">
-          <span>第</span>
+        <div class="range-status" :class="{ 'is-error': rangeWordCount < MIN_RANGE_WORD_COUNT }">
+          {{ $t('range_status', { start: displayRange.start || 0, end: displayRange.end || 0, count: rangeWordCount }) }}
+        </div>
+        <div v-if="rangeWordCount < MIN_RANGE_WORD_COUNT" class="range-warning">{{ $t('range_too_small') }}</div>
+
+        <div v-if="showRangeInput" class="range-inputs">
+          <span class="range-inputs__label">{{ $t('start') }}</span>
           <InputNumber
             :min="wordCount ? 1 : 0"
             :max="wordCount"
             :model-value="startNo"
             @update:model-value="value => setRange(Number(value), endNo, 'start')"
           />
-          <span>到</span>
+          <span class="range-inputs__sep" aria-hidden="true">–</span>
+          <span class="range-inputs__label">{{ $t('end') }}</span>
           <InputNumber
             :min="wordCount ? 1 : 0"
             :max="wordCount"
             :model-value="endNo"
             @update:model-value="value => setRange(startNo, Number(value), 'end')"
           />
-          <span>个</span>
         </div>
+      </section>
 
-        <div class="flex items-center gap-space">
-          <span class="shrink-0 w-20">快捷选择：</span>
-          <BaseButton type="info" @click="applyRecentRange(500)">最近500个</BaseButton>
-          <BaseButton type="info" @click="applyRecentRange(300)">最近300个</BaseButton>
-          <BaseButton type="info" @click="applyRecentRange(100)">最近100个</BaseButton>
+      <section class="shuffle-group shuffle-group--last">
+        <span class="shuffle-label">{{ $t('quick_select') }}</span>
+        <div class="quick-buttons">
+          <BaseButton
+            v-for="size in [500, 300, 100]"
+            :key="size"
+            type="info"
+            size="small"
+            @click="applyRecentRange(size)"
+          >
+            {{ $t('recent_words', { count: size }) }}
+          </BaseButton>
         </div>
-      </div>
+      </section>
     </div>
   </Dialog>
 
   <Dialog
     v-model="showInsufficientDialog"
-    title="可用单词不足"
+    :title="$t('insufficient_title')"
     :footer="true"
     :padding="true"
-    confirm-button-text="继续"
-    cancel-button-text="取消"
+    :confirm-button-text="$t('continue_action')"
+    :cancel-button-text="$t('cancel')"
     :onConfirm="continueWithAvailable"
   >
-    <div class="w-90 color-main py-2">
-      当前范围筛选后只有
-      <span class="font-bold target-number">{{ availableCount }}</span>
-      个可用单词，少于你设置的
-      <span class="font-bold target-number">{{ requestedCount }}</span>
-      个。继续后将以当前可用数量开始，取消后可重新修改。
+    <div class="insufficient-dialog">
+      <div class="insufficient-stats">
+        <div class="insufficient-stat">
+          <span class="insufficient-stat__label">{{ $t('available_words') }}</span>
+          <span class="insufficient-stat__value">{{ availableCount }}</span>
+        </div>
+        <span class="insufficient-rule" aria-hidden="true"></span>
+        <div class="insufficient-stat">
+          <span class="insufficient-stat__label">{{ $t('requested_words') }}</span>
+          <span class="insufficient-stat__value insufficient-stat__value--muted">{{ requestedCount }}</span>
+        </div>
+      </div>
+      <p class="insufficient-note">{{ $t('insufficient_note') }}</p>
     </div>
   </Dialog>
 </template>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.shuffle-dialog {
+  width: min(560px, calc(100vw - 64px));
+  color: var(--ink);
+}
+
+.shuffle-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.shuffle-intro__dict {
+  min-width: 0;
+  flex: 1;
+}
+
+.eyebrow {
+  margin-bottom: 4px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+}
+
+.shuffle-dict-name {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.shuffle-intro__stats {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.intro-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+
+  &__label {
+    color: var(--ink-faint);
+    font-size: 10.5px;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
+  }
+
+  &__value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 24px;
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: lining-nums;
+
+    small {
+      color: var(--ink-faint);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 400;
+    }
+  }
+}
+
+.intro-rule {
+  width: 1px;
+  height: 30px;
+  background: var(--hairline);
+}
+
+.shuffle-group {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline-soft);
+
+  &--last {
+    padding-bottom: 4px;
+    border-bottom: 0;
+  }
+}
+
+.shuffle-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.shuffle-label {
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.range-input-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  &__icon {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.18s ease;
+  }
+
+  &:hover,
+  &.is-open {
+    color: var(--green);
+  }
+
+  &.is-open &__icon {
+    transform: rotate(180deg);
+  }
+}
+
+.range-status {
+  margin-top: 8px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.55;
+
+  &.is-error {
+    color: var(--red);
+  }
+}
+
+.range-warning {
+  margin-top: 2px;
+  color: var(--red);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.range-inputs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-md);
+  background: var(--paper);
+
+  &__label {
+    color: var(--ink-faint);
+    font-size: 11.5px;
+  }
+
+  &__sep {
+    color: var(--ink-faint);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+}
+
+.quick-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  :deep(.base-button) {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+}
+
+.insufficient-dialog {
+  width: min(380px, calc(100vw - 64px));
+  color: var(--ink);
+}
+
+.insufficient-stats {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+}
+
+.insufficient-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &__label {
+    color: var(--ink-faint);
+    font-size: 11px;
+    line-height: 1.5;
+    letter-spacing: 0.1em;
+  }
+
+  &__value {
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 34px;
+    line-height: 1.05;
+    font-variant-numeric: lining-nums;
+
+    &--muted {
+      color: var(--ink-soft);
+    }
+  }
+}
+
+.insufficient-rule {
+  width: 1px;
+  background: var(--hairline);
+}
+
+.insufficient-note {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .shuffle-dialog,
+  .insufficient-dialog {
+    width: 100%;
+  }
+
+  .shuffle-intro {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .shuffle-intro__stats {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 20px;
+  }
+
+  .intro-stat {
+    align-items: flex-start;
+  }
+
+  .range-input-toggle {
+    min-height: 40px;
+    padding: 8px 2px;
+  }
+
+  .quick-buttons {
+    gap: 8px;
+
+    :deep(.base-button) {
+      flex: 1 1 auto;
+      min-height: 44px;
+    }
+  }
+}
+</style>

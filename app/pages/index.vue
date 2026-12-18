@@ -1,48 +1,45 @@
 <script setup lang="ts">
 import { APP_NAME, GITHUB, Origin } from '@/core/config/env.ts'
-import { BaseIcon } from '@/base'
+import { computed, ref } from 'vue'
+import { useSettingStore } from '@/core/stores/setting.ts'
+import useTheme from '@/core/hooks/theme.ts'
 import { usePlayBeep, usePlayCorrect, usePlayKeyboardAudio } from '@/core/hooks/sound.ts'
 
 definePageMeta({ layout: 'empty' })
 
-onMounted(() => {
-  startTypingAnimation()
+const { t, locale, locales, setLocale } = useI18n()
+const settingStore = useSettingStore()
+const { toggleTheme, getTheme } = useTheme()
+
+const isDark = computed(() => {
+  void settingStore.theme
+  return getTheme() === 'dark'
 })
 
-const { t } = useI18n()
+let mobileMenuOpen = $ref(false)
+let langOpen = $ref(false)
 
-const typingWords = ['abandon', 'persevere', 'eloquent', 'diligent', 'profound', 'innovation']
-let typingCursor = $ref(true)
-
-function startTypingAnimation() {
-  let wordIdx = 0
-  let charIdx = 0
-  let deleting = false
-  function tick() {
-    const word = typingWords[wordIdx]
-    if (!deleting) {
-      charIdx++
-      if (charIdx === word.length) {
-        deleting = true
-        setTimeout(tick, 1600)
-        return
-      }
-    } else {
-      charIdx--
-      if (charIdx === 0) {
-        deleting = false
-        wordIdx = (wordIdx + 1) % typingWords.length
-      }
-    }
-    setTimeout(tick, deleting ? 60 : 100)
-  }
-  setInterval(() => {
-    typingCursor = !typingCursor
-  }, 530)
-  tick()
+function closeMenus() {
+  mobileMenuOpen = false
+  langOpen = false
 }
 
-// ── 首屏打字 Demo（PC 端，轻量自包含，不依赖 store）──
+async function changeLocale(code: string) {
+  await setLocale(code as any)
+  closeMenus()
+}
+
+const heroTitleParts = computed(() => {
+  const tagline = t('hero_tagline')
+  const match = tagline.match(/([，,])/)
+  if (!match || match.index === undefined) return [tagline]
+  const idx = match.index
+  const separator = tagline[idx]
+  const first = tagline.slice(0, idx + 1) + (separator === ',' ? ' ' : '')
+  const second = tagline.slice(idx + 1).trim()
+  return second ? [first, second] : [tagline]
+})
+
 const demoWords = $computed(() => [
   {
     word: 'persevere',
@@ -81,11 +78,14 @@ const demoWords = $computed(() => [
     ],
   },
 ])
+
 let demoIdx = $ref(0)
 let demoInput = $ref('')
 let demoWrong = $ref('')
 let demoDone = $ref(false)
 let demoShake = $ref(false)
+let demoFocused = $ref(false)
+const demoCardRef = $ref<HTMLElement | null>(null)
 
 const demoWord = $computed(() => demoWords[demoIdx])
 const demoRemain = $computed(() => demoWord.word.slice(demoInput.length + demoWrong.length))
@@ -96,6 +96,10 @@ function demoNextWord() {
   demoWrong = ''
   demoIdx = (demoIdx + 1) % demoWords.length
 }
+
+const playDemoKeyboard = usePlayKeyboardAudio()
+const playDemoBeep = usePlayBeep()
+const playDemoCorrect = usePlayCorrect()
 
 function onDemoKey(e: KeyboardEvent) {
   if (demoDone) {
@@ -125,7 +129,7 @@ function onDemoKey(e: KeyboardEvent) {
     setTimeout(() => {
       demoWrong = ''
       demoShake = false
-    }, 500)
+    }, 320)
   }
 }
 
@@ -140,19 +144,9 @@ function onDemoBackspace(e: KeyboardEvent) {
   }
 }
 
-let demoFocused = $ref(false)
-
-const demoCardRef = $ref<HTMLElement | null>(null)
-
 function focusDemoCard() {
   demoCardRef?.focus()
 }
-
-const playDemoKeyboard = usePlayKeyboardAudio()
-const playDemoBeep = usePlayBeep()
-const playDemoCorrect = usePlayCorrect()
-
-let mobileMenuOpen = $ref(false)
 
 useSeoMeta({
   title: () => 'TypeWords',
@@ -161,520 +155,915 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="hw min-h-screen overflow-x-hidden font-sans" id="wrapper">
-    <!-- NAV -->
-    <header class="sticky top-0 z-100 backdrop-blur-md border-b border-[var(--hw-border)] bg-[var(--hw-bg-nav)]">
-      <div class="max-w-[1200px] mx-auto px-4 sm:px-8 h-15 flex items-center gap-8">
-        <!-- Logo -->
-        <div
-          class="text-[1.1rem] font-semibold shrink-0 bg-gradient-to-r from-[#bd34fe] to-[#41d1ff] bg-clip-text text-transparent [-webkit-background-clip:text] [-webkit-text-fill-color:transparent]"
-        >
-          {{ APP_NAME }}
-        </div>
-        <!-- Desktop nav links -->
-        <nav class="hidden md:flex gap-7">
-          <NuxtLink
-            to="/words"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_words') }}</NuxtLink
-          >
-          <NuxtLink
-            to="/articles"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_articles') }}</NuxtLink
-          >
-          <NuxtLink
-            to="/doc"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_resources') }}</NuxtLink
-          >
-          <NuxtLink
-            to="/help"
-            class="font-medium text-[var(--hw-text-2)] no-underline hover:text-[var(--hw-text)] transition-colors duration-150"
-            >{{ $t('nav_help') }}</NuxtLink
-          >
+  <div class="landing" id="wrapper">
+    <header class="site-header">
+      <div class="site-header__inner">
+        <NuxtLink to="/" class="brand" aria-label="TypeWords home" @click="closeMenus">
+          <span class="brand__stamp" aria-hidden="true">TW</span>
+          <span class="brand__name">{{ APP_NAME }}</span>
+        </NuxtLink>
+
+        <nav class="site-nav" aria-label="Primary">
+          <NuxtLink to="/words" class="site-nav__link">{{ $t('nav_words') }}</NuxtLink>
+          <NuxtLink to="/articles" class="site-nav__link">{{ $t('nav_articles') }}</NuxtLink>
+          <NuxtLink to="/doc" class="site-nav__link">{{ $t('nav_resources') }}</NuxtLink>
+          <NuxtLink to="/help" class="site-nav__link">{{ $t('nav_help') }}</NuxtLink>
         </nav>
-        <!-- Actions -->
-        <div class="ml-auto flex items-center gap-2 text-[var(--hw-text-2)]">
-          <!-- GitHub -->
-          <a
-            class="flex center gap-1 text-[var(--hw-text-2)] no-underline"
-            :href="GITHUB"
-            target="_blank"
-            aria-label="Github project address"
-          >
-            <BaseIcon title="Github" noBg>
-              <IconSimpleIconsGithub />
-            </BaseIcon>
-            <span class="text-xl">9k</span>
+
+        <div class="site-actions">
+          <a class="icon-action" :href="GITHUB" target="_blank" rel="noreferrer" :aria-label="$t('github_project')">
+            <IconSimpleIconsGithub width="18" aria-hidden="true" />
           </a>
-          <!-- Mobile menu button -->
+          <button type="button" class="icon-action" :aria-label="$t('toggle_theme')" :title="$t('toggle_theme')" @click="toggleTheme">
+            <IconFluentWeatherSunny20Regular v-if="isDark" width="18" aria-hidden="true" />
+            <IconFluentWeatherMoon20Regular v-else width="18" aria-hidden="true" />
+          </button>
+          <div class="lang-menu">
+            <button
+              type="button"
+              class="icon-action"
+              :aria-label="$t('language')"
+              :title="$t('language')"
+              :aria-expanded="langOpen"
+              @click="langOpen = !langOpen"
+            >
+              <IconFluentGlobe20Regular width="18" aria-hidden="true" />
+            </button>
+            <div v-if="langOpen" class="lang-pop" role="menu">
+              <button
+                v-for="item in locales"
+                :key="item.code"
+                type="button"
+                role="menuitemradio"
+                class="lang-option"
+                :class="{ 'is-active': item.code === locale }"
+                :aria-checked="item.code === locale"
+                @click="changeLocale(item.code)"
+              >
+                {{ item.name }}
+              </button>
+            </div>
+          </div>
           <button
-            class="flex md:hidden items-center justify-center w-8 h-8 rounded-lg bg-transparent text-[var(--hw-text-2)] cursor-pointer"
+            type="button"
+            class="icon-action menu-trigger"
+            :aria-label="$t('menu')"
+            :aria-expanded="mobileMenuOpen"
             @click="mobileMenuOpen = !mobileMenuOpen"
           >
-            <span class="text-[1.2rem] leading-none">☰</span>
+            <span class="menu-lines" aria-hidden="true"><i></i><i></i><i></i></span>
           </button>
         </div>
+      </div>
+
+      <div v-if="mobileMenuOpen" class="mobile-menu">
+        <NuxtLink to="/words" class="mobile-menu__link" @click="closeMenus">{{ $t('nav_words') }}</NuxtLink>
+        <NuxtLink to="/articles" class="mobile-menu__link" @click="closeMenus">{{ $t('nav_articles') }}</NuxtLink>
+        <NuxtLink to="/doc" class="mobile-menu__link" @click="closeMenus">{{ $t('nav_resources') }}</NuxtLink>
+        <NuxtLink to="/help" class="mobile-menu__link" @click="closeMenus">{{ $t('nav_help') }}</NuxtLink>
+        <a :href="GITHUB" class="mobile-menu__link" target="_blank" rel="noreferrer" @click="closeMenus">
+          {{ $t('github_project') }}
+        </a>
       </div>
     </header>
 
     <main>
-      <!-- ══════════════════ HERO ══════════════════ -->
-      <section class="relative overflow-hidden px-4 sm:px-8 py-14 sm:py-18 min-h-[92vh] flex items-center">
-        <!-- Gradient mesh background -->
-        <div class="absolute inset-0 pointer-events-none overflow-hidden">
-          <div
-            class="absolute top-[-10rem] left-1/2 -translate-x-[65%] w-[52rem] h-[52rem] rounded-full"
-            style="background: radial-gradient(circle, rgba(124, 58, 237, 0.13) 0%, transparent 65%)"
-          ></div>
-          <div
-            class="absolute top-[-4rem] right-0 translate-x-[25%] w-[40rem] h-[40rem] rounded-full"
-            style="background: radial-gradient(circle, rgba(37, 99, 235, 0.1) 0%, transparent 65%)"
-          ></div>
-          <div
-            class="absolute bottom-[-6rem] left-0 -translate-x-[20%] w-[32rem] h-[32rem] rounded-full"
-            style="background: radial-gradient(circle, rgba(16, 185, 129, 0.07) 0%, transparent 65%)"
-          ></div>
+      <section class="hero">
+        <div class="hero__copy">
+          <span class="eyebrow">TYPEWORDS</span>
+          <h1 class="hero__title">
+            <span v-for="(part, i) in heroTitleParts" :key="i" class="hero__title-phrase">{{ part }}</span>
+          </h1>
+          <p class="hero__desc">{{ $t('hero_desc') }}</p>
+
+          <ul class="feature-list">
+            <li>{{ $t('landing_feature_typing') }}</li>
+            <li>{{ $t('landing_feature_fsrs') }}</li>
+            <li>{{ $t('landing_feature_free') }}</li>
+          </ul>
+
+          <div class="hero__actions">
+            <button type="button" class="cta cta--primary" @click="navigateTo('/words')">
+              <span>{{ $t('hero_cta_start') }}</span>
+              <IconFluentArrowRight16Regular width="17" aria-hidden="true" />
+            </button>
+            <a class="cta cta--ghost" :href="GITHUB" target="_blank" rel="noreferrer">{{ $t('hero_cta_github') }}</a>
+          </div>
+
+          <a :href="Origin" target="_blank" rel="noreferrer" class="origin-link">{{ Origin }}</a>
         </div>
 
-        <!-- PC 两栏 / 手机单栏 -->
-        <div class="relative z-1 max-w-[1200px] mx-auto w-full flex flex-col lg:flex-row items-center gap-10 lg:gap-14">
-          <!-- ── Left: 文字区 ── -->
-          <div class="flex-1 text-center lg:text-left">
-            <!-- Social proof badge -->
-            <div class="flex justify-center lg:justify-start mb-5">
-              <a
-                :href="GITHUB"
-                target="_blank"
-                class="inline-flex items-center gap-2 text-[1rem] font-semibold text-[#7c3aed] no-underline px-3.5 py-1.5 rounded-full border border-[rgba(124,58,237,.3)] bg-[rgba(124,58,237,.06)] hover:bg-[rgba(124,58,237,.12)] transition-all duration-150 cursor-pointer"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" class="shrink-0">
-                  <path
-                    d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
-                  />
-                </svg>
-                9k+ GitHub Stars · {{ $t('hero_badge') }}
-              </a>
+        <div class="hero__demo">
+          <div class="demo-head">
+            <span class="demo-head__label">{{ $t('landing_demo_title') }}</span>
+            <span class="demo-head__status" :class="{ 'is-active': demoFocused }">
+              {{ demoFocused ? $t('demo_typing_status') : $t('demo_click_to_activate') }}
+            </span>
+          </div>
+
+          <div
+            ref="demoCardRef"
+            class="demo-card"
+            :class="{ 'is-focused': demoFocused, 'is-shaking': demoShake }"
+            tabindex="0"
+            role="application"
+            :aria-label="$t('demo_click_guide')"
+            @focus="demoFocused = true"
+            @blur="demoFocused = false"
+            @keydown="onDemoKey"
+            @keydown.backspace="onDemoBackspace"
+            @click="focusDemoCard"
+          >
+            <div class="demo-phonetic">{{ demoWord.phonetic }}</div>
+            <div class="demo-word" aria-live="polite">
+              <span class="is-input">{{ demoInput }}</span>
+              <span class="is-wrong">{{ demoWrong }}</span>
+              <span class="is-remain">{{ demoRemain }}</span>
             </div>
+            <div class="demo-trans">{{ demoWord.trans }}</div>
 
-            <!-- Title -->
-            <h1 class="hero-title flex flex-col mt-0 mb-4 leading-[1.08]">
-              <span
-                class="text-[clamp(3rem,8vw,5.5rem)] bg-gradient-to-r from-[#bd34fe] via-[#7c3aed] to-[#41d1ff] bg-clip-text text-transparent [-webkit-background-clip:text] [-webkit-text-fill-color:transparent]"
-              >
-                {{ APP_NAME }}
-              </span>
-              <span class="mt-3 text-[clamp(1.35rem,3vw,2rem)] leading-[1.35] font-semibold text-[var(--hw-text)]">
-                {{ $t('hero_tagline') }}
-              </span>
-            </h1>
-
-            <p
-              class="text-[clamp(.9rem,2vw,1.05rem)] text-[var(--hw-text-2)] mb-6 leading-[1.75] max-w-[520px] mx-auto lg:mx-0"
-            >
-              {{ $t('hero_desc') }}
-            </p>
-
-            <!-- Core value pills -->
-            <div class="flex gap-2 justify-center lg:justify-start flex-wrap mb-6">
-              <span class="value-pill value-pill--purple">{{ $t('hero_pill_typing') }}</span>
-              <span class="value-pill value-pill--blue">{{ $t('hero_pill_fsrs') }}</span>
-              <span class="value-pill value-pill--green">{{ $t('hero_pill_free') }}</span>
-            </div>
-
-            <!-- Perks inline -->
-            <div class="flex gap-4 sm:gap-6 justify-center lg:justify-start flex-wrap mb-7">
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#7c3aed] shrink-0 opacity-80"></span>7
-                {{ $t('hero_perk_modes') }}
-              </div>
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#2563eb] shrink-0 opacity-80"></span>50+
-                {{ $t('hero_perk_dicts') }}
-              </div>
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#059669] shrink-0 opacity-80"></span
-                >{{ $t('hero_perk_offline') }}
-              </div>
-              <div class="flex items-center gap-1.5 text-[.85rem] text-[var(--hw-text-2)]">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#d97706] shrink-0 opacity-80"></span
-                >{{ $t('hero_perk_platforms') }}
+            <div class="demo-examples">
+              <div class="demo-examples__label">{{ $t('demo_example_label') }}</div>
+              <div v-for="(ex, ei) in demoWord.examples" :key="ei" class="demo-example">
+                <div class="demo-example__en"><i>{{ ei + 1 }}.</i>{{ ex.en }}</div>
+                <div class="demo-example__zh">{{ ex.zh }}</div>
               </div>
             </div>
 
-            <!-- 手机端不支持提示 Banner -->
-            <div class="block sm:hidden mb-3">
-              <div
-                class="flex items-center gap-3 bg-[rgba(234,179,8,.08)] border border-[rgba(234,179,8,.35)] text-[#92400e] rounded-xl px-4 py-3 leading-[1.6] text-left"
-              >
-                <span class="text-[.84rem]">{{ $t('mobile_not_optimized') }}</span>
-              </div>
+            <div class="demo-foot">
+              <template v-if="demoDone">
+                <span class="demo-done">{{ $t('demo_done') }}</span>
+                <span class="demo-hint">{{ $t('demo_press_space_next') }}</span>
+              </template>
+              <template v-else-if="demoFocused">
+                <span class="demo-hint">{{ $t('demo_typing_hint') }}</span>
+              </template>
+              <template v-else>
+                <span class="demo-hint">{{ $t('demo_click_guide') }}</span>
+              </template>
             </div>
 
-            <div class="mini-qr-card w-full box-border mb-3 flex sm:hidden">
-              <NuxtImg
-                src="/imgs/mini.png"
-                :alt="$t('mini_program')"
-                class="w-24 h-24 rounded-xl shrink-0 border border-[var(--hw-border)]"
-              />
-              <div class="flex flex-col gap-0.5 flex-1 min-w-0">
-                <div class="text-lg font-semibold text-[var(--hw-text)]">{{ $t('mini_program') }}</div>
-                <div class="text-sm text-[var(--hw-text-3)] leading-[1.5]">{{ $t('mini_program_desc') }}</div>
-              </div>
-            </div>
-
-            <!-- CTA buttons -->
-            <div
-              class="flex gap-3 justify-center lg:justify-start flex-col sm:flex-row items-stretch sm:items-center flex-wrap"
-            >
-              <button
-                class="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl font-semibold text-[.97rem] text-white bg-gradient-to-r from-[#7c3aed] to-[#2563eb] border-none shadow-[0_4px_20px_rgba(124,58,237,.32)] cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_6px_28px_rgba(124,58,237,.42)] transition-all duration-200 sm:w-auto"
-                @click="navigateTo('/words')"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  class="shrink-0"
-                >
-                  <polyline points="13 17 18 12 13 7" />
-                  <polyline points="6 17 11 12 6 7" />
-                </svg>
-                {{ $t('hero_cta_start') }}
-              </button>
-              <a
-                class="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-xl font-semibold text-[.97rem] text-[var(--hw-text)] bg-transparent border border-solid border-[var(--hw-border)] no-underline hover:bg-[rgba(124,58,237,.06)] hover:border-[#7c3aed] hover:text-[#7c3aed] transition-all duration-200 sm:w-auto"
-                :href="GITHUB"
-                target="_blank"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" class="shrink-0">
-                  <path
-                    d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.342-3.369-1.342-.454-1.155-1.11-1.462-1.11-1.462-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.579.688.481C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"
-                  />
-                </svg>
-                {{ $t('hero_cta_github') }}
-              </a>
-            </div>
-
-            <!-- 网站地址 -->
-            <div class="flex justify-center lg:justify-start mt-4">
-              <a
-                :href="Origin"
-                target="_blank"
-                class="inline-flex items-center gap-1.5 text-[var(--hw-text-3)] no-underline hover:text-[#7c3aed] transition-colors duration-150"
-              >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="shrink-0 opacity-50"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path
-                    d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
-                  />
-                </svg>
-                {{ Origin }}
-              </a>
+            <div class="demo-dots" aria-hidden="true">
+              <span v-for="(_, i) in demoWords" :key="i" :class="{ 'is-on': i === demoIdx }"></span>
             </div>
           </div>
 
-          <!-- ── Right: Demo 卡片 + 小程序码 ── -->
-          <div class="hidden lg:flex flex-col items-center gap-4 w-[450px] shrink-0">
-            <!-- 打字 Demo 卡片 -->
-            <div class="w-full relative group/demo">
-              <!-- 未 focus 时的引导覆盖层 -->
-              <div
-                v-if="!demoFocused"
-                class="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl cursor-pointer"
-                style="background: rgba(0, 0, 0, 0)"
-                @click="focusDemoCard()"
-              >
-                <!-- 引导文字，带脉冲抖动效果 -->
-                <div class="demo-click-guide">
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    class="shrink-0"
-                  >
-                    <rect x="2" y="4" width="20" height="16" rx="2" />
-                    <path d="M8 8h.01M12 8h.01M16 8h.01M8 12h.01M12 12h.01M16 12h.01M8 16h4" />
-                  </svg>
-                  <span>{{ $t('demo_click_guide') }}</span>
-                </div>
-                <div class="demo-bounce-arrow">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <path d="M12 5v14M5 12l7 7 7-7" />
-                  </svg>
-                </div>
-              </div>
-
-              <!-- Demo 主卡片 -->
-              <div
-                ref="demoCardRef"
-                class="bg-[var(--hw-bg-card)] border-2 rounded-2xl shadow-[var(--hw-shadow-lg)] overflow-hidden outline-none transition-all duration-250"
-                :class="
-                  demoFocused
-                    ? 'border-[#7c3aed] shadow-[0_0_0_4px_rgba(124,58,237,.14),var(--hw-shadow-lg)]'
-                    : 'border-[var(--hw-border)] demo-idle-border'
-                "
-                tabindex="0"
-                @focus="demoFocused = true"
-                @blur="demoFocused = false"
-                @keydown="onDemoKey"
-                @keydown.backspace="onDemoBackspace"
-              >
-                <!-- 顶栏 -->
-                <div class="flex items-center gap-1.5 px-4 py-3 border-b border-[var(--hw-border)] bg-[var(--hw-bg)]">
-                  <span class="w-3 h-3 rounded-full bg-[#ff5f57]"></span>
-                  <span class="w-3 h-3 rounded-full bg-[#febc2e]"></span>
-                  <span class="w-3 h-3 rounded-full bg-[#28c840]"></span>
-                  <span class="ml-3 text-[.78rem] text-[var(--hw-text-3)] font-mono"
-                    >TypeWords — {{ $t('nav_words') }}</span
-                  >
-                  <div class="ml-auto">
-                    <span
-                      class="text-[.68rem] px-2 py-0.5 rounded-full font-semibold transition-all duration-200"
-                      :class="
-                        demoFocused
-                          ? 'bg-[rgba(16,185,129,.12)] text-[#059669]'
-                          : 'bg-[rgba(124,58,237,.08)] text-[#7c3aed]'
-                      "
-                      >{{ demoFocused ? '● ' + $t('demo_typing_status') : '○ ' + $t('demo_click_to_activate') }}</span
-                    >
-                  </div>
-                </div>
-
-                <!-- 内容区 -->
-                <div class="px-8 py-5 flex flex-col items-center gap-1 cursor-text" @click="focusDemoCard()">
-                  <!-- 音标 -->
-                  <div class="text-[1rem] text-[var(--hw-text-3)] tracking-widest">{{ demoWord.phonetic }}</div>
-                  <!-- 单词打字区 -->
-                  <div
-                    class="text-[3rem] leading-none tracking-widest min-h-[3.8rem] flex items-center en-article-family"
-                    :class="{ 'demo-shake': demoShake }"
-                  >
-                    <span class="text-[#16a34a]">{{ demoInput }}</span>
-                    <span class="text-[rgba(239,68,68,.85)]">{{ demoWrong }}</span>
-                    <span class="text-[var(--hw-text-3)]">{{ demoRemain }}</span>
-                  </div>
-                  <!-- 释义 -->
-                  <div class="text-[.9rem] text-[var(--hw-text-2)] mt-1">{{ demoWord.trans }}</div>
-                  <!-- 例句 -->
-                  <div class="w-full mt-3 border-t border-[var(--hw-border)] pt-3 flex flex-col gap-1.5">
-                    <div class="text-[.72rem] font-bold tracking-[.06em] uppercase text-[var(--hw-text-3)]">
-                      {{ $t('demo_example_label') }}
-                    </div>
-                    <div
-                      v-for="(ex, ei) in demoWord.examples"
-                      :key="ei"
-                      class="text-[.82rem] leading-[1.6] flex flex-col gap-0.5"
-                    >
-                      <div class="italic text-[var(--hw-text-2)]">
-                        <span class="text-[#7c3aed] font-bold not-italic mr-1">{{ ei + 1 }}.</span>{{ ex.en }}
-                      </div>
-                      <div class="text-[.78rem] text-[var(--hw-text-3)] not-italic pl-3.5">{{ ex.zh }}</div>
-                    </div>
-                  </div>
-                  <!-- 完成提示 / 状态文字 -->
-                  <div class="h-12 flex justify-end flex-col">
-                    <div v-if="demoDone" class="mt-3 flex flex-col items-center gap-1">
-                      <div class="text-[1.1rem] text-[#16a34a] font-bold">{{ $t('demo_done') }}</div>
-                      <div class="text-sm text-blue-5">
-                        {{ $t('demo_press_space_next') }}
-                      </div>
-                    </div>
-                    <div v-else-if="demoFocused" class="mt-3 text-sm text-[var(--hw-text-3)]">
-                      {{ $t('demo_typing_hint') }}
-                    </div>
-                  </div>
-                  <!-- 进度点 -->
-                  <div class="flex gap-1.5 mt-2">
-                    <span
-                      v-for="(_, i) in demoWords"
-                      :key="i"
-                      class="w-1.5 h-1.5 rounded-full transition-colors duration-200"
-                      :class="i === demoIdx ? 'bg-[#7c3aed]' : 'bg-[var(--hw-border)]'"
-                    ></span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- ── 小程序码 — 独立卡片（不再混入 CTA 按钮旁） ── -->
-            <div class="mini-qr-card w-full box-border flex">
-              <NuxtImg
-                src="/imgs/mini.png"
-                :alt="$t('mini_program')"
-                class="w-24 h-24 rounded-xl shrink-0 border border-[var(--hw-border)]"
-              />
-              <div class="flex flex-col gap-0.5 flex-1 min-w-0">
-                <div class="text-lg font-semibold text-[var(--hw-text)]">{{ $t('mini_program') }}</div>
-                <div class="text-sm text-[var(--hw-text-3)] leading-[1.5]">{{ $t('mini_program_desc') }}</div>
-              </div>
+          <div class="qr-card">
+            <NuxtImg src="/imgs/mini.png" :alt="$t('mini_program')" class="qr-card__img" />
+            <div class="qr-card__body">
+              <div class="qr-card__title">{{ $t('mini_program') }}</div>
+              <div class="qr-card__desc">{{ $t('mini_program_desc') }}</div>
             </div>
           </div>
         </div>
       </section>
     </main>
+
+    <footer class="site-footer">
+      <div class="site-footer__inner">
+        <div class="site-footer__brand">
+          <span class="brand__stamp brand__stamp--small" aria-hidden="true">TW</span>
+          <span>{{ $t('footer_tagline') }}</span>
+        </div>
+        <nav class="site-footer__links" aria-label="Footer">
+          <NuxtLink to="/doc">{{ $t('footer_resources') }}</NuxtLink>
+          <NuxtLink to="/help">{{ $t('footer_help') }}</NuxtLink>
+          <NuxtLink to="/about">{{ $t('footer_about') }}</NuxtLink>
+          <a :href="GITHUB" target="_blank" rel="noreferrer">GitHub</a>
+        </nav>
+      </div>
+    </footer>
   </div>
 </template>
 
-<style scoped>
-/* CSS 变量主题令牌 */
-.hw {
-  --hw-bg: #f4f5f7;
-  --hw-bg-card: #ffffff;
-  --hw-bg-nav: rgba(244, 245, 247, 0.88);
-  --hw-border: #e2e4e8;
-  --hw-text: #0d0d0d;
-  --hw-text-2: #555e6e;
-  --hw-text-3: #585d66;
-  --hw-shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.06);
-  --hw-shadow-md: 0 4px 20px rgba(0, 0, 0, 0.09);
-  --hw-shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.11);
-  background: var(--hw-bg);
-  color: var(--hw-text);
+<style scoped lang="scss">
+.landing {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-x: clip;
 }
 
-@font-face {
-  font-family: 'Garamond';
-  font-style: italic;
-  font-weight: 700;
-  font-display: swap;
-  src: url(https://fonts.gstatic.com/l/font?kit=XoHg2Y_-T6Oo88RDZSQPp2sshj3I9QTcqzw&skey=509bbab0bec2784f&v=v18)
-    format('woff2');
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hairline);
 }
 
-/* Hero 标题艺术字体 */
-.hero-title {
-  font-family: Garamond, Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  letter-spacing: 0.08em;
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  box-sizing: border-box;
+  width: min(1200px, 100%);
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 0 24px;
 }
 
-/* 核心价值 pill */
-.value-pill {
-  @apply inline-flex items-center gap-1.5 text-[.78rem] font-bold tracking-[.03em] px-3.5 py-1.5 rounded-full border;
-}
-.value-pill--purple {
-  @apply border-[rgba(124,58,237,.35)] text-[#7c3aed] bg-[rgba(124,58,237,.07)];
-}
-.value-pill--blue {
-  @apply border-[rgba(37,99,235,.35)] text-[#2563eb] bg-[rgba(37,99,235,.07)];
-}
-.value-pill--green {
-  @apply border-[rgba(16,185,129,.35)] text-[#059669] bg-[rgba(16,185,129,.07)];
-}
-
-/* 打字 Demo 输错抖动 */
-.demo-shake {
-  animation: demo-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-@keyframes demo-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20% {
-    transform: translateX(-5px);
-  }
-  40% {
-    transform: translateX(5px);
-  }
-  60% {
-    transform: translateX(-4px);
-  }
-  80% {
-    transform: translateX(4px);
-  }
-}
-
-/* Demo 卡片空闲时边框呼吸动画 */
-.demo-idle-border {
-  animation: demo-border-pulse 2.4s ease-in-out infinite;
-}
-@keyframes demo-border-pulse {
-  0%,
-  100% {
-    border-color: var(--hw-border);
-  }
-  50% {
-    border-color: rgba(124, 58, 237, 0.45);
-  }
-}
-
-/* 点击引导文字 — 抖动 + 脉冲 */
-.demo-click-guide {
+.brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #7c3aed;
-  background: rgba(124, 58, 237, 0.09);
-  border: 1.5px solid rgba(124, 58, 237, 0.35);
-  border-radius: 999px;
-  padding: 8px 18px;
-  cursor: pointer;
-  animation: guide-attention 1.8s ease-in-out infinite;
-  backdrop-filter: blur(4px);
-}
-@keyframes guide-attention {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0);
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  flex-shrink: 0;
+
+  &__stamp {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--ink);
+    border-radius: 3px;
+    font-family: var(--font-en);
+    font-size: 13px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+
+    &--small {
+      width: 26px;
+      height: 26px;
+      font-size: 11px;
+      border-color: var(--ink-faint);
+      color: var(--ink-faint);
+    }
   }
-  30% {
-    transform: translateY(-3px) scale(1.03);
-    box-shadow: 0 4px 16px rgba(124, 58, 237, 0.18);
-  }
-  60% {
-    transform: translateY(0) scale(1);
-    box-shadow: 0 0 0 0 rgba(124, 58, 237, 0);
-  }
-  80% {
-    transform: translateY(-2px) scale(1.01);
+
+  &__name {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
 }
 
-/* 引导箭头弹跳 */
-.demo-bounce-arrow {
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-left: 12px;
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    line-height: 1.4;
+    text-decoration: none;
+    transition: color 0.15s ease;
+
+    &:hover,
+    &.router-link-active {
+      color: var(--green);
+    }
+  }
+}
+
+.site-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.icon-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-soft);
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+}
+
+.lang-menu {
+  position: relative;
+}
+
+.lang-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 132px;
+  padding: 6px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+.lang-option {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+
+  &.is-active {
+    background: var(--green-wash);
+    color: var(--green);
+    font-weight: 600;
+  }
+}
+
+.menu-trigger {
+  display: none;
+}
+
+.menu-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 16px;
+
+  i {
+    display: block;
+    height: 1.5px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+}
+
+.mobile-menu {
+  display: none;
+  flex-direction: column;
+  padding: 8px 16px 14px;
+  border-top: 1px solid var(--hairline-soft);
+  background: var(--paper-raised);
+
+  &__link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 8px;
+    color: var(--ink-soft);
+    font-size: 14px;
+    text-decoration: none;
+    border-bottom: 1px solid var(--hairline-soft);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &:hover {
+      color: var(--green);
+    }
+  }
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+  align-items: center;
+  gap: clamp(36px, 6vw, 84px);
+  box-sizing: border-box;
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: clamp(44px, 7vw, 92px) 24px 72px;
+  flex: 1;
+}
+
+.hero__copy {
+  min-width: 0;
+}
+
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+}
+
+.hero__title {
+  margin: 0;
+  max-width: 620px;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: clamp(34px, 3.35vw, 48px);
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+.hero__title-phrase {
+  display: inline;
+}
+
+.hero__desc {
+  margin: 20px 0 0;
+  max-width: 540px;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.85;
+}
+
+.feature-list {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 24px 0 0;
+  padding: 0;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  line-height: 1.5;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    &::before {
+      content: '';
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--green-muted);
+    }
+  }
+}
+
+.hero__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 30px;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+
+  &--primary {
+    border: 1px solid var(--green);
+    background: var(--green);
+    color: var(--on-green);
+
+    &:hover {
+      background: var(--green-deep);
+      border-color: var(--green-deep);
+    }
+  }
+
+  &--ghost {
+    border: 1px solid var(--hairline);
+    background: transparent;
+    color: var(--ink);
+
+    &:hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--paper-raised);
+    }
+  }
+}
+
+.origin-link {
+  display: inline-block;
+  margin-top: 18px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.hero__demo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.demo-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+
+  &__status {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+
+    &.is-active {
+      color: var(--green);
+    }
+  }
+}
+
+.demo-card {
+  position: relative;
+  box-sizing: border-box;
+  padding: 20px 24px 16px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sheet);
+  cursor: text;
+  outline: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+
+  &:focus-visible,
+  &.is-focused {
+    border-color: color-mix(in srgb, var(--green) 55%, var(--hairline));
+    box-shadow:
+      0 0 0 3px var(--focus-ring),
+      var(--shadow-sheet);
+  }
+
+  &.is-shaking {
+    animation: demo-shake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+}
+
+.demo-phonetic {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.demo-word {
+  margin: 6px 0 4px;
+  font-family: var(--font-en);
+  font-size: clamp(40px, 5vw, 52px);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-align: center;
+  min-height: 60px;
+
+  .is-input {
+    color: var(--green);
+  }
+
+  .is-wrong {
+    color: var(--red);
+  }
+
+  .is-remain {
+    color: var(--ink);
+  }
+}
+
+.demo-trans {
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.demo-examples {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline-soft);
+
+  &__label {
+    margin-bottom: 8px;
+    color: var(--ink-faint);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+}
+
+.demo-example {
+  & + & {
+    margin-top: 8px;
+  }
+
+  &__en {
+    color: var(--ink-soft);
+    font-family: var(--font-en);
+    font-size: 14px;
+    font-style: italic;
+    line-height: 1.55;
+
+    i {
+      margin-right: 5px;
+      color: var(--green);
+      font-style: normal;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+  }
+
+  &__zh {
+    margin-top: 1px;
+    padding-left: 17px;
+    color: var(--ink-faint);
+    font-family: var(--font-serif);
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+}
+
+.demo-foot {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(124, 58, 237, 0.6);
-  margin-top: 6px;
-  animation: arrow-bounce 1.4s ease-in-out infinite;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-height: 34px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline-soft);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+  text-align: center;
 }
-@keyframes arrow-bounce {
-  0%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.6;
-  }
-  50% {
-    transform: translateY(5px);
-    opacity: 1;
+
+.demo-done {
+  color: var(--green);
+  font-weight: 500;
+}
+
+.demo-hint {
+  color: var(--ink-faint);
+}
+
+.demo-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+
+  span {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--hairline);
+
+    &.is-on {
+      background: var(--green);
+    }
   }
 }
 
-/* 小程序码卡片 */
-.mini-qr-card {
-  @apply items-center gap-3 bg-[var(--hw-bg-card)] border border-[var(--hw-border)] rounded-xl px-4 py-3 shadow-[var(--hw-shadow-sm)] hover:border-[rgba(124,58,237,.4)] hover:shadow-[var(--hw-shadow-md)] transition-all duration-200;
+.qr-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  padding: 10px 14px;
+  background: var(--paper);
+  border: 1px solid var(--hairline-soft);
+  border-radius: var(--radius-lg);
+
+  &__img {
+    width: 56px;
+    height: 56px;
+    padding: 4px;
+    box-sizing: border-box;
+    border: 1px solid var(--hairline-soft);
+    border-radius: var(--radius-md);
+    background: var(--paper-raised);
+  }
+
+  &__body {
+    min-width: 0;
+  }
+
+  &__title {
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  &__desc {
+    margin-top: 1px;
+    color: var(--ink-faint);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+}
+
+.site-footer {
+  border-top: 1px solid var(--hairline);
+  background: var(--paper);
+
+  &__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    box-sizing: border-box;
+    width: min(1200px, 100%);
+    margin: 0 auto;
+    padding: 20px 24px 26px;
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink-faint);
+    font-family: var(--font-serif);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  &__links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      color: var(--ink-faint);
+      font-size: 12px;
+      text-decoration: none;
+
+      &:hover {
+        color: var(--green);
+      }
+    }
+  }
+}
+
+@keyframes demo-shake {
+  20%,
+  60% {
+    transform: translateX(-2.5px);
+  }
+  40%,
+  80% {
+    transform: translateX(2.5px);
+  }
+}
+
+@media (max-width: 900px) {
+  .site-nav {
+    display: none;
+  }
+
+  .menu-trigger {
+    display: inline-flex;
+  }
+
+  .mobile-menu {
+    display: flex;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 32px 18px 44px;
+  }
+
+  .hero__title {
+    font-size: clamp(34px, 6vw, 44px);
+    line-height: 1.28;
+  }
+
+  .hero__title-phrase {
+    display: block;
+  }
+
+  .hero__copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero__actions {
+    width: 100%;
+    margin-top: 24px;
+
+    .cta {
+      min-height: 48px;
+    }
+
+    .cta--primary {
+      flex: 1 1 100%;
+    }
+
+    .cta--ghost {
+      flex: 1 1 auto;
+    }
+  }
+
+  .demo-card {
+    padding: 18px 16px 14px;
+  }
+
+  .demo-word {
+    font-size: 40px;
+  }
+
+  .site-footer__inner {
+    padding: 18px 18px 24px;
+  }
+}
+
+@media (max-width: 420px) {
+  .hero__title {
+    font-size: 36px;
+  }
+
+  .site-header__inner {
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .brand__name {
+    font-size: 16px;
+  }
+
+  .icon-action {
+    width: 40px;
+    height: 40px;
+  }
+
+  .site-footer__brand {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-card.is-shaking {
+    animation: none;
+  }
+
+  .cta,
+  .icon-action,
+  .site-nav__link {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

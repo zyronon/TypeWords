@@ -105,7 +105,6 @@
 	"select_dict_to_start": "学習を始めるには辞書を選択してください",
 	"select_dict": "辞書を選択",
 	"change_progress": "進度を変更",
-	"estimated_completion": "予定完了日",
 	"current_progress": "現在の進度",
 	"learned": "学習済み",
 	"completed_review_stage": "学習完了、総復習フェーズへ",

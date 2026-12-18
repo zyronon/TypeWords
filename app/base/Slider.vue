@@ -336,7 +336,7 @@ onBeforeUnmount(() => {
           @pointerdown="onThumbPointerDown('end', $event)"
         ></div>
       </div>
-      <div class="text flex justify-between text-sm color-gray" v-if="showText">
+      <div class="text flex justify-between text-xs color-ink-faint" v-if="showText">
         <span>{{ safeMin }}</span>
         <span>{{ safeMax }}</span>
       </div>
@@ -373,18 +373,18 @@ onBeforeUnmount(() => {
     top: 50%;
     left: 0;
     right: 0;
-    height: 6px;
-    background-color: #ddd;
-    border-radius: 2px;
+    height: 4px;
+    background-color: var(--paper-sunken);
+    border-radius: 999px;
     transform: translateY(-50%);
   }
 
   &__fill {
     position: absolute;
     top: 50%;
-    height: 6px;
-    background-color: #409eff;
-    border-radius: 2px;
+    height: 4px;
+    background-color: var(--green);
+    border-radius: 999px;
     transform: translateY(-50%);
     pointer-events: auto;
 
@@ -402,17 +402,24 @@ onBeforeUnmount(() => {
     top: 50%;
     width: 16px;
     height: 16px;
-    background-color: #fff;
-    border: 2px solid #409eff;
+    background-color: var(--paper-raised);
+    border: 2px solid var(--green);
     border-radius: 50%;
     transform: translate(-50%, -50%);
     cursor: grab;
-    transition: box-shadow 0.2s;
+    transition:
+      box-shadow 0.18s ease,
+      transform 0.18s ease;
     z-index: 1;
 
-    &:focus {
-      outline: none;
-      box-shadow: 0 0 5px #409eff;
+    &:hover {
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 4px var(--focus-ring);
       cursor: grabbing;
     }
   }
@@ -423,6 +430,9 @@ onBeforeUnmount(() => {
   padding-left: 0.5rem;
   line-height: 24px;
   white-space: nowrap;
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .slider-input {

@@ -56,283 +56,374 @@ const flowDisplay = computed(() =>
 const status = computed(() => flowDisplay.value.status)
 const stages = computed(() => flowDisplay.value.stages)
 const showSkipStep = computed(() => flowDisplay.value.showSkipStep)
+
+const accuracyRate = computed(() => {
+  if (statStore.total === 0) return 100
+  return Math.max(0, Math.round(((statStore.total - statStore.wrong) / statStore.total) * 100))
+})
+
+const minutesSpent = computed(() => Math.floor(statStore.spend / 1000 / 60))
 </script>
 
 <template>
-  <div class="footer">
-    <Tooltip
-      :title="`${settingStore.showToolbar ? $t('collapse') : $t('expand')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
-    >
-      <IconFluentChevronLeft20Filled
-        @click="settingStore.showToolbar = !settingStore.showToolbar"
-        class="arrow"
-        :class="!settingStore.showToolbar && 'down'"
-        color="#999"
-      />
-    </Tooltip>
+  <div class="footer" :class="{ 'is-collapsed': !settingStore.showToolbar }">
+    <div v-if="settingStore.showToolbar" class="ledger">
+      <div class="ledger-progress">
+        <span class="ledger-status">{{ status }}</span>
+        <StageProgress :stages="stages" class="ledger-progress__bar" />
+        <BaseIcon
+          class="collapse-btn"
+          :title="`${$t('collapse')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
+          @click="settingStore.showToolbar = false"
+        >
+          <IconFluentChevronDown20Regular aria-hidden="true" />
+        </BaseIcon>
+      </div>
 
-    <div class="bottom">
-      <StageProgress :stages="stages" />
-
-      <div class="flex justify-between items-center">
-        <div class="stat">
-          <div class="row">
-            <Tooltip title="进度 / 错误数 / 单词数">
-              <div class="shrink-0">
-                <span> {{ practiceData.index + 1 }}</span> /
-                <span class="color-red"> {{ format(practiceData.wrongWords.length, '', 0) }}</span> /
-                <span>{{ practiceData.words.length }}</span>
-              </div>
-            </Tooltip>
-            <div class="line"></div>
-            <div class="name">{{ status }}</div>
+      <div class="ledger-stats">
+        <div class="ledger-stat">
+          <div class="ledger-stat__value">
+            {{ practiceData.index + 1 }}<small>/ {{ practiceData.words.length }}</small>
           </div>
-          <div class="row">
-            <Tooltip title="点击可暂停或恢复学习计时">
-              <div class="num cursor-pointer" @click="onTimerRowClick">
-                <template v-if="statStore.timerPaused">
-                  <IconFluentPause20Regular width="18" height="18" class="inline-block align-middle" />
-                </template>
-                <template v-else> {{ Math.floor(statStore.spend / 1000 / 60) }}{{ $t('minutes') }} </template>
-              </div>
-            </Tooltip>
-            <div class="line"></div>
-            <div class="name">{{ $t('time') }}</div>
-          </div>
-          <div class="row">
-            <Tooltip title="总错词数 | 总词数">
-              <div class="num">{{ format(practiceData.allWrongWords.length, '', 0) }} | {{ statStore.total }}</div>
-            </Tooltip>
-            <div class="line"></div>
-            <div class="name">{{ $t('total_words') }}</div>
+          <div class="ledger-stat__label">
+            {{ $t('record') }}
+            <span class="ledger-stat__extra">· {{ $t('wrong_words') }} {{ format(practiceData.wrongWords.length, '', 0) }}</span>
           </div>
         </div>
-        <div class="flex gap-2 justify-center items-center" id="toolbar-icons">
+
+        <Tooltip title="点击可暂停或恢复学习计时">
+          <button
+            type="button"
+            class="ledger-stat ledger-stat--button"
+            :aria-pressed="statStore.timerPaused"
+            @click="onTimerRowClick"
+          >
+            <span class="ledger-stat__value ledger-stat__value--time" :class="{ 'is-paused': statStore.timerPaused }">
+              <IconFluentPause16Regular v-if="statStore.timerPaused" aria-hidden="true" />
+              <template v-if="statStore.timerPaused">{{ $t('paused_label') }}</template>
+              <template v-else>{{ minutesSpent }}<small>{{ $t('minutes') }}</small></template>
+            </span>
+            <span class="ledger-stat__label">{{ $t('time') }}</span>
+          </button>
+        </Tooltip>
+
+        <div class="ledger-stat">
+          <div class="ledger-stat__value">
+            {{ accuracyRate }}<small>%</small>
+          </div>
+          <div class="ledger-stat__label">
+            {{ $t('accuracy_rate') }}
+            <span class="ledger-stat__extra">· {{ $t('total') }} {{ statStore.total }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ledger-tools">
+        <div class="toolbar-icons" id="toolbar-icons">
           <SettingDialog type="word" />
-
           <VolumeSettingMiniDialog />
-
           <BaseIcon
             v-if="showSkipStep"
             @click="emit('skipStep')"
             :title="`${$t('skip_to_next_stage')}(${settingStore.shortcutKeyMap[ShortcutKey.NextStep]})`"
           >
-            <IconFluentArrowRight16Regular />
+            <IconFluentArrowRight16Regular aria-hidden="true" />
           </BaseIcon>
-
           <BaseIcon
+            :class="{ 'is-on': effective.isWordMasked }"
             @click="displayActions.toggleDictation()"
             :title="`${$t('toggle_dictation_mode')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleDictation]})`"
           >
-            <IconFluentEyeOff16Regular v-if="effective.isWordMasked" />
-            <IconFluentEye16Regular v-else />
+            <IconFluentEyeOff16Regular v-if="effective.isWordMasked" aria-hidden="true" />
+            <IconFluentEye16Regular v-else aria-hidden="true" />
           </BaseIcon>
-
           <BaseIcon
+            :class="{ 'is-on': effective.isShowTranslate }"
             :title="`${$t('toggle_translation')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleShowTranslate]})`"
             @click="displayActions.toggleTranslate()"
           >
-            <IconPhTranslate v-if="effective.isShowTranslate" />
-            <IconFluentTranslateOff16Regular v-else />
+            <IconPhTranslate v-if="effective.isShowTranslate" aria-hidden="true" />
+            <IconFluentTranslateOff16Regular v-else aria-hidden="true" />
           </BaseIcon>
-
           <BaseIcon
+            :class="{ 'is-on': settingStore.showPanel }"
             @click="settingStore.showPanel = !settingStore.showPanel"
             :title="`${$t('word_list')}(${settingStore.shortcutKeyMap[ShortcutKey.TogglePanel]})`"
           >
-            <IconFluentTextListAbcUppercaseLtr20Regular />
+            <IconFluentTextListAbcUppercaseLtr20Regular aria-hidden="true" />
           </BaseIcon>
         </div>
       </div>
     </div>
-    <div class="progress-wrap flex gap-3 items-center color-gray">
-      <span class="shrink-0">{{ status }}</span>
-      <StageProgress :stages="stages" />
-      <Tooltip title="进度 / 错误数 / 单词数">
-        <div class="shrink-0">
-          <span> {{ practiceData.index + 1 }}</span> /
-          <span class="color-red"> {{ format(practiceData.wrongWords.length, '', 0) }}</span> /
-          <span>{{ practiceData.words.length }}</span>
-        </div>
-      </Tooltip>
+
+    <div v-else class="footer-collapsed">
+      <StageProgress compact :stages="stages" class="footer-collapsed__bar" />
+      <BaseIcon
+        class="footer-collapsed__toggle"
+        :title="`${$t('expand')}(${settingStore.shortcutKeyMap[ShortcutKey.ToggleToolbar]})`"
+        @click="settingStore.showToolbar = true"
+      >
+        <IconFluentChevronUp20Regular aria-hidden="true" />
+      </BaseIcon>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
 .footer {
-  flex-shrink: 0;
-  width: var(--toolbar-width);
+  width: 100%;
   position: relative;
-  z-index: 20; // 提高z-index确保在最上方
+  z-index: 20;
+  color: var(--ink);
+}
 
-  &.hide {
-    margin-bottom: -6rem;
-    margin-top: 3rem;
+.ledger {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px 10px 18px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
+}
 
-    .progress-wrap {
-      bottom: calc(100% + 1.8rem);
+.ledger-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+}
+
+.ledger-status {
+  flex-shrink: 0;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.ledger-progress__bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.collapse-btn {
+  flex-shrink: 0;
+  width: 28px !important;
+  height: 28px !important;
+  margin-right: -4px;
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.ledger-stats {
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  margin-top: 2px;
+}
+
+.ledger-stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  &--button {
+    align-items: flex-start;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: color 0.15s ease;
+
+    &:hover .ledger-stat__value {
+      color: var(--green);
     }
   }
 
-  .bottom {
-    @apply relative w-full box-border rounded-xl bg-second shadow-lg z-10 mb-3;
-    padding: 0.2rem var(--space) calc(0.4rem + env(safe-area-inset-bottom, 0px)) var(--space);
+  &__value {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 24px;
+    line-height: 1.1;
+    font-variant-numeric: lining-nums;
+    white-space: nowrap;
+    transition: color 0.15s ease;
 
-    .stat {
-      @apply flex justify-around gap-[var(--stat-gap)] mt-1;
+    small {
+      color: var(--ink-faint);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 400;
+    }
 
-      .row {
-        @apply flex flex-col items-center gap-1 text-gray;
+    &--time.is-paused {
+      align-items: center;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.65;
+      color: var(--amber);
 
-        .line {
-          height: 1px;
-          width: 100%;
-          background: var(--color-sub-gray);
-        }
+      svg {
+        width: 15px;
+        height: 15px;
       }
     }
   }
 
-  .progress-wrap {
-    width: var(--toolbar-width);
-    transition: bottom 0.3s ease;
-    padding: 0 0.6rem;
-    box-sizing: border-box;
-    position: fixed;
-    bottom: 1rem;
-    z-index: 1; // 确保进度条也在最上方
+  &__label {
+    color: var(--ink-faint);
+    font-size: 10.5px;
+    line-height: 1.5;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
   }
 
-  .arrow {
-    position: absolute;
-    top: -40%;
-    left: 50%;
-    cursor: pointer;
-    transition:
-      top 0.5s ease,
-      transform 0.5s ease;
-    transform: rotate(-90deg);
-    padding: 0.5rem;
-    font-size: 1.2rem;
+  &__extra {
+    color: var(--ink-faint);
+    opacity: 0.85;
+  }
+}
 
-    &.down {
-      top: -90%;
-      transform: rotate(90deg);
-    }
+.ledger-tools {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.toolbar-icons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+
+  > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  :deep(.icon-wrapper) {
+    width: 36px;
+    height: 36px;
+  }
+
+  :deep(.is-on) {
+    color: var(--green);
+  }
+}
+
+.footer-collapsed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  background: var(--paper-raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sheet);
+}
+
+.footer-collapsed__bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.footer-collapsed__toggle {
+  flex-shrink: 0;
+  width: 32px !important;
+  height: 32px !important;
+
+  :deep(svg) {
+    width: 16px;
+    height: 16px;
   }
 }
 
 @media (max-width: 768px) {
-  .footer {
-    width: 100%;
+  .ledger {
+    padding: 8px 12px 10px;
+  }
 
-    .bottom {
-      padding: 0.3rem 0.5rem 0.5rem 0.5rem;
-      border-radius: 0.4rem;
+  .ledger-progress {
+    gap: 8px;
+  }
 
-      .stat {
-        margin-top: 0.3rem;
-        gap: 0.2rem;
-        flex-direction: row;
-        overflow-x: auto;
+  .ledger-stats {
+    gap: 18px;
+    justify-content: space-between;
+  }
 
-        .row {
-          min-width: 3.5rem;
-          gap: 0.2rem;
+  .ledger-stat__value {
+    font-size: 21px;
+  }
 
-          .num {
-            font-size: 0.8rem;
-            font-weight: bold;
-          }
+  .ledger-stat__label {
+    white-space: normal;
+    font-size: 10px;
+  }
 
-          .name {
-            font-size: 0.7rem;
-          }
-        }
-      }
+  .ledger-tools {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--hairline-soft);
+  }
 
-      // 移动端按钮组调整 - 改为网格布局
-      .flex.gap-2 {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.4rem;
-        justify-content: center;
+  .toolbar-icons {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    gap: 4px 10px;
 
-        .base-icon {
-          padding: 0.3rem;
-          font-size: 1rem;
-          min-height: 44px;
-          min-width: 44px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-      }
+    :deep(.icon-wrapper) {
+      width: 44px;
+      height: 44px;
     }
+  }
 
-    .progress-wrap {
-      width: 100%;
-      padding: 0 0.5rem;
-      bottom: 0.5rem;
-    }
-
-    .arrow {
-      font-size: 1rem;
-      padding: 0.3rem;
-    }
+  .footer-collapsed__toggle {
+    width: 44px !important;
+    height: 44px !important;
   }
 }
 
-// 超小屏幕适配
 @media (max-width: 480px) {
-  .footer {
-    .bottom {
-      padding: 0.2rem 0.3rem 0.3rem 0.3rem;
+  .collapse-btn {
+    width: 40px !important;
+    height: 40px !important;
+  }
 
-      .stat {
-        margin-top: 0.2rem;
-        gap: 0.1rem;
+  .ledger-stat__extra {
+    display: none;
+  }
 
-        .row {
-          min-width: 3rem;
-          gap: 0.1rem;
-
-          .num {
-            font-size: 0.7rem;
-          }
-
-          .name {
-            font-size: 0.6rem;
-          }
-
-          // 隐藏部分统计信息，只保留关键数据
-          &:nth-child(n + 3) {
-            display: none;
-          }
-        }
-      }
-
-      .flex.gap-2 {
-        gap: 0.2rem;
-
-        .base-icon {
-          padding: 0.2rem;
-          font-size: 0.9rem;
-        }
-      }
-    }
-
-    .progress-wrap {
-      padding: 0 0.3rem;
-      bottom: 0.3rem;
-    }
+  .ledger-stats {
+    gap: 10px;
+    justify-content: flex-start;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .footer .progress-wrap,
-  .footer .arrow {
+  .stage-fill,
+  .ledger-stat__value {
     transition-duration: 0.01ms;
   }
 }

@@ -37,6 +37,14 @@ useDisableEventListener(() => props.modelValue)
   width: 100%;
   height: 100%;
   display: flex;
-  background: var(--color-primary);
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--paper);
+}
+
+@media (max-width: 720px) {
+  .wrapper {
+    padding: 0;
+  }
 }
 </style>

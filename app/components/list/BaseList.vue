@@ -9,6 +9,7 @@ const props = withDefaults(
     activeId?: number | string
     isActive?: boolean
     static?: boolean
+    gutter?: 'end' | 'symmetric'
   }>(),
   {
     list: [],
@@ -16,6 +17,7 @@ const props = withDefaults(
     activeId: '',
     isActive: false,
     static: true,
+    gutter: 'end',
   }
 )
 
@@ -120,6 +122,7 @@ defineExpose({scrollToBottom, scrollToItem})
     ref="listRef"
     :min-item-size="90"
     class="scroller"
+    :class="{ 'is-symmetric': gutter === 'symmetric' }"
   >
     <template v-slot="{ item, index, active }">
       <DynamicScrollerItem
@@ -128,16 +131,37 @@ defineExpose({scrollToBottom, scrollToItem})
         :size-dependencies="[item.id]"
         :data-index="index"
       >
-        <div class="list-item-wrapper"
-             @click="emit('click', { item, index })">
+        <div
+          class="list-item-wrapper"
+          role="button"
+          tabindex="0"
+          :aria-current="itemIsActive(item, index) ? 'true' : undefined"
+          @click="emit('click', { item, index })"
+          @keydown.enter.prevent="emit('click', { item, index })"
+          @keydown.space.prevent="emit('click', { item, index })"
+        >
           <slot :item="item" :index="index+1" :active="itemIsActive(item, index)"></slot>
         </div>
       </DynamicScrollerItem>
     </template>
   </DynamicScroller>
-  <div v-else class="scroller" style="overflow: auto" ref="listRef">
-    <div class="list-item-wrapper" v-for="(item, index) in props.list" :key="item.title"
-         @click="emit('click', { item, index })"
+  <div
+    v-else
+    class="scroller"
+    :class="{ 'is-symmetric': gutter === 'symmetric' }"
+    style="overflow: auto"
+    ref="listRef"
+  >
+    <div
+      class="list-item-wrapper"
+      v-for="(item, index) in props.list"
+      :key="item.id ?? item.word ?? item.title ?? index"
+      role="button"
+      tabindex="0"
+      :aria-current="itemIsActive(item, index) ? 'true' : undefined"
+      @click="emit('click', { item, index })"
+      @keydown.enter.prevent="emit('click', { item, index })"
+      @keydown.space.prevent="emit('click', { item, index })"
     >
       <slot :item="item" :index="index+1" :active="itemIsActive(item, index)"></slot>
     </div>
@@ -147,7 +171,19 @@ defineExpose({scrollToBottom, scrollToItem})
 <style lang="scss" scoped>
 .scroller {
   flex: 1;
-  //padding: 0 var(--space);
   padding-right: var(--space);
+
+  &.is-symmetric {
+    box-sizing: border-box;
+    padding: 0 8px;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+  }
 }
 </style>

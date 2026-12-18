@@ -84,131 +84,404 @@ useEventsByWatch(
 )
 
 const text = $computed(() => {
-  if (!completeSelect) {
-    return '请选择 或 直接拼写'
-  } else {
-    if (isCorrect) {
-      return '按空格键继续'
-    } else {
-      return '请输入单词'
-    }
-  }
+  if (!completeSelect) return $t('choose_or_type')
+  return isCorrect ? $t('press_space_continue') : $t('spell_the_word')
 })
 </script>
 
 <template>
-  <!-- 提示 Toast -->
-  <div class="center mt-3" v-if="settingStore.showUsageTips">
-    <ToastComponent
-      :duration="0"
-      :anim="false"
-      :shadow="false"
-      :message="text"
-      :showClose="store.sdict.statistics.length > 2"
-      @close="settingStore.showUsageTips = false"
-    />
-  </div>
+  <div class="identify">
+    <div class="identify__head">
+      <p class="identify__hint">{{ text }}</p>
+      <div class="identify__tools">
+        <Tooltip>
+          <span class="help-btn" role="img" aria-label="自测说明">
+            <IconFluentQuestionCircle20Regular width="18" />
+          </span>
+          <template #reference>
+            <div class="help-pop">
+              <ul>
+                <li>直接拼写：直接输入单词；开始输入后，该词会自动标记为 <b>“不认识”</b></li>
+                <li>
+                  快速标记：{{
+                    `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]}/${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]}/${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`
+                  }}
+                  分别标记为“我认识 / 不认识 / 已掌握”
+                </li>
+                <li>
+                  选择答案：按{{
+                    `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseA]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseB]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseC]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseD]})`
+                  }}，或点击 A～D
+                </li>
+                <li>批量标记：点击右侧按钮，可一次标记多个单词</li>
+              </ul>
+              <div class="help-foot">提示：快捷键可在设置中修改</div>
+            </div>
+          </template>
+        </Tooltip>
+        <Tooltip :title="`${settingStore.showWordQuestion ? '关闭' : '开启'}答案选项`">
+          <Switch type="info" v-model="settingStore.showWordQuestion" aria-label="显示答案选项" />
+        </Tooltip>
+        <Tooltip title="批量标记">
+          <button type="button" class="quick-mark-btn" aria-label="批量标记" @click="emit('quickMark')">
+            <IconFluentMultiselectRtl20Regular width="18" aria-hidden="true" />
+          </button>
+        </Tooltip>
+      </div>
+    </div>
 
-  <div class="mt-4 flex gap-2 relative w-full center">
-    <Tooltip>
-      <IconFluentQuestionCircle20Regular class="absolute left-0 bottom-0 opacity-50" width="24" />
-      <template #reference>
-        <div class="p-1">
-          <ul class="pl-4 my-0">
-            <li>直接拼写：直接输入单词；开始输入后，该词会自动标记为 <span class="font-bold">“不认识”</span></li>
-            <li>
-              快速标记：{{
-                `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]}/${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]}/${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`
-              }}
-              分别标记为“我认识 / 不认识 / 已掌握
-            </li>
-            <li>
-              选择答案：按{{
-                `${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseA]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseB]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseC]}/${settingStore.shortcutKeyMap[ShortcutKey.SelfTestingChooseD]})`
-              }}，或点击 A～D
-            </li>
-            <li>批量标记：点击右侧按钮，可一次标记多个单词</li>
-          </ul>
-          <div class="opacity-50 flex items-center">
-            <span>提示：快捷键可在设置中修改</span>
-          </div>
-        </div>
-      </template>
-    </Tooltip>
-
-    <BaseButton
-      :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]})`"
-      size="large"
-      @click="know"
-      >{{ $t('i_know') }}
-    </BaseButton>
-    <BaseButton
-      :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]})`"
-      size="large"
-      @click="unknown"
-      >{{ $t('i_dont_know') }}
-    </BaseButton>
-    <BaseButton
-      :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`"
-      size="large"
-      @click="mastered"
-      >已掌握
-    </BaseButton>
-
-    <div class="flex gap-2 center absolute! right-0">
-      <Tooltip :title="`${settingStore.showWordQuestion ? '关闭' : '开启'}答案选项`">
-        <Switch type="info" v-model="settingStore.showWordQuestion" />
-      </Tooltip>
-      <BaseButton type="text" keyboard="批量标记" class="" @click="emit('quickMark')">
-        <IconFluentMultiselectRtl20Regular />
+    <div class="self-actions">
+      <BaseButton
+        type="info"
+        size="large"
+        :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.KnowWord]})`"
+        @click="know"
+      >
+        {{ $t('i_know') }}
+      </BaseButton>
+      <BaseButton
+        type="info"
+        size="large"
+        :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.UnknownWord]})`"
+        @click="unknown"
+      >
+        {{ $t('i_dont_know') }}
+      </BaseButton>
+      <BaseButton
+        type="info"
+        size="large"
+        :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[ShortcutKey.MasteredWord]})`"
+        @click="mastered"
+      >
+        {{ $t('mastered') }}
       </BaseButton>
     </div>
-  </div>
 
-  <template v-if="settingStore.showWordQuestion">
-    <div class="line-white my-3"></div>
+    <div class="usage-tip" v-if="settingStore.showUsageTips">
+      <ToastComponent
+        :duration="0"
+        :anim="false"
+        :shadow="false"
+        :message="text"
+        :showClose="store.sdict.statistics.length > 2"
+        @close="settingStore.showUsageTips = false"
+      />
+    </div>
 
-    <div class="flex flex-col gap-1.5 w-full">
+    <div v-if="settingStore.showWordQuestion" class="question-list" role="group" aria-label="答案选项">
       <div
         v-for="(value, index) in question?.candidates"
-        class="flex gap-2 question cp"
-        @click="(e: MouseEvent) => select(e, index)"
+        :key="index"
+        class="question"
         :class="{
-          'text-green-600 question-correct': completeSelect && index === question?.correctIndex,
-          'text-red-600 question-wrong': completeSelect && index !== question?.correctIndex && index === selectIndex,
+          'question-correct': completeSelect && index === question?.correctIndex,
+          'question-wrong': completeSelect && index !== question?.correctIndex && index === selectIndex,
         }"
+        role="button"
+        tabindex="0"
+        :aria-pressed="completeSelect && selectIndex === index"
+        @click="(e: MouseEvent) => select(e, index)"
+        @keydown.enter.prevent="(e: KeyboardEvent) => select(e, index)"
+        @keydown.space.prevent="(e: KeyboardEvent) => select(e, index)"
       >
-        <BaseButton
-          type="text"
-          class="mt-1.5"
-          :keyboard="`${$t('shortcut')}(${settingStore.shortcutKeyMap[[ShortcutKey.SelfTestingChooseA, ShortcutKey.SelfTestingChooseB, ShortcutKey.SelfTestingChooseC, ShortcutKey.SelfTestingChooseD][index]]})`"
-        >
-          {{ ['A', 'B', 'C', 'D'][index] }}
-        </BaseButton>
-        <div class="ml-2">
+        <div class="question-lead">
+          <span class="keycap">{{ ['A', 'B', 'C', 'D'][index] }}</span>
+          <kbd class="key-hint">{{
+            settingStore.shortcutKeyMap[
+              [ShortcutKey.SelfTestingChooseA, ShortcutKey.SelfTestingChooseB, ShortcutKey.SelfTestingChooseC, ShortcutKey.SelfTestingChooseD][
+                index
+              ]
+            ]
+          }}</kbd>
+        </div>
+        <div class="question-body">
           <TranslationList :word="value.word" :showFull="completeSelect" />
-          <div class="text-2xl" v-if="completeSelect">
+          <div class="question-word" v-if="completeSelect">
             {{ value.word.word }}
           </div>
         </div>
+        <span v-if="completeSelect && index === question?.correctIndex" class="question-mark is-correct" aria-hidden="true">
+          <IconFluentCheckmark16Regular width="16" />
+        </span>
+        <span
+          v-else-if="completeSelect && index === selectIndex"
+          class="question-mark is-wrong"
+          aria-hidden="true"
+        >
+          <IconFluentDismiss16Regular width="16" />
+        </span>
       </div>
     </div>
-  </template>
+  </div>
 </template>
+
 <style scoped lang="scss">
-.question {
-  @apply rounded-lg px-3 pb-1 -mx-3;
-  background: transparent;
+.identify {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.identify__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  margin-bottom: 10px;
+}
+
+.identify__hint {
+  margin: 0;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.identify__tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  color: var(--ink-faint);
+  cursor: help;
   transition:
-    background-color 0.3s ease,
-    box-shadow 0.3s ease;
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
 }
+
+.help-pop {
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.65;
+
+  ul {
+    margin: 0;
+    padding-left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  b {
+    color: var(--ink);
+    font-weight: 600;
+  }
+}
+
+.help-foot {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline-soft);
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.quick-mark-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--green);
+  }
+}
+
+.self-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+
+  :deep(.base-button) {
+    width: 100%;
+  }
+}
+
+.usage-tip {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.question-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.question {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    background: var(--paper-raised);
+    border-color: var(--hairline-soft);
+  }
+}
+
+.question-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding-top: 1px;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.key-hint {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.3;
+}
+
+.question-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.question-word {
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.question-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border-radius: 999px;
+
+  &.is-correct {
+    background: var(--green-wash);
+    color: var(--green);
+  }
+
+  &.is-wrong {
+    background: var(--red-wash);
+    color: var(--red);
+  }
+}
+
 .question-correct {
-  background: color-mix(in srgb, var(--color-link) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-link) 25%, transparent);
+  background: var(--green-wash);
+  border-color: color-mix(in srgb, var(--green) 28%, transparent);
+
+  &:hover {
+    background: var(--green-wash);
+    border-color: color-mix(in srgb, var(--green) 35%, transparent);
+  }
+
+  .question-word {
+    color: var(--green);
+  }
 }
+
 .question-wrong {
-  background: color-mix(in srgb, red 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, red 25%, transparent);
+  background: var(--red-wash);
+  border-color: color-mix(in srgb, var(--red) 28%, transparent);
+
+  &:hover {
+    background: var(--red-wash);
+    border-color: color-mix(in srgb, var(--red) 35%, transparent);
+  }
+}
+
+@media (max-width: 720px) {
+  .help-btn,
+  .quick-mark-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .self-actions {
+    gap: 8px;
+
+    :deep(.base-button) {
+      padding: 0 8px;
+      font-size: 13px;
+    }
+  }
+
+  .question {
+    padding: 10px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question,
+  .help-btn,
+  .quick-mark-btn {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

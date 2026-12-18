@@ -105,7 +105,6 @@
 	"select_dict_to_start": "Виберіть словник, щоб почати навчання",
 	"select_dict": "Вибрати словник",
 	"change_progress": "Змінити прогрес",
-	"estimated_completion": "Орієнтовна дата завершення",
 	"current_progress": "Поточний прогрес",
 	"learned": "Вивчено",
 	"completed_review_stage": "Навчання завершено — перехід до загального повторення",

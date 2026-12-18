@@ -153,44 +153,64 @@ onBeforeUnmount(onRelease)
 .input-number {
   border: 1px solid var(--color-input-border);
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--color-input-bg);
+  height: 38px;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+
+  &:focus-within {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
 
   &:hover {
-    border-color: var(--color-select-bg);
+    border-color: var(--ink-faint);
   }
 
   &.is-disabled {
-    opacity: .3;
+    opacity: 0.5;
 
-    .btn, .input-inner {
+    .btn,
+    .input-inner {
       cursor: not-allowed;
     }
   }
 
   .input-inner {
-    color: var(--color-input-color);
+    color: var(--ink);
+    font-family: var(--font-en);
+    font-size: 14px;
+    height: 36px;
+    min-width: 0;
   }
 
   .btn {
-    background: var(--color-second);
-    color: var(--color-input-color);
+    background: transparent;
+    color: var(--ink-soft);
+    height: 36px;
+    width: 34px;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
 
     &.minus-btn {
-      border-right: 1px solid var(--color-input-border);
+      border-right: 1px solid var(--hairline);
     }
 
     &.plus-btn {
-      border-left: 1px solid var(--color-input-border);
+      border-left: 1px solid var(--hairline);
     }
 
-    &:hover {
-      background: var(--color-third);
-      color: var(--color-select-bg);
+    &:hover:not(:disabled) {
+      background: var(--paper-sunken);
+      color: var(--green);
     }
 
     &:disabled {
-      opacity: .5;
+      opacity: 0.4;
       cursor: not-allowed;
     }
   }

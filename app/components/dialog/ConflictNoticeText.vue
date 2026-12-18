@@ -21,7 +21,7 @@ withDefaults(
         <div>
           <div class="text">
             {{ $t('check_plugins_installed') }}
-            <span class="text-xl font-bold text-red-500">{{ $t('conflict_plugin_names') }}</span>
+            <span class="conflict-emphasis">{{ $t('conflict_plugin_names') }}</span>
             {{ $t('plugins_intercept_keyboard') }}<span class="font-bold text-red">{{ $t('cause_no_response') }}</span
             >{{ $t('follow_steps_to_resolve') }}
           </div>
@@ -59,4 +59,45 @@ withDefaults(
   </div>
 </template>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+.text {
+  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.7;
+
+  .title {
+    margin-bottom: 4px;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  li > .title {
+    margin-bottom: 2px;
+  }
+
+  ul ul {
+    margin-top: 4px;
+    gap: 4px;
+  }
+
+  a,
+  .color-link {
+    color: var(--green);
+  }
+
+  .conflict-emphasis {
+    color: var(--red);
+    font-weight: 600;
+  }
+}
+</style>

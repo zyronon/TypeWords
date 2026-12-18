@@ -18,14 +18,16 @@ function closeIEDialog() {
   <!-- IE 浏览器提示对话框 -->
   <Teleport to="body">
     <div v-if="showIEDialog" class="ie-mask" @click="closeIEDialog">
-      <div class="ie-dialog space-y-4" @click.stop>
-        <div class="text-xl font-bold">{{ $t('ie_not_supported') }}</div>
-        <div class="text-base">
+      <div class="ie-dialog" role="alertdialog" aria-modal="true" @click.stop>
+        <div class="ie-title">{{ $t('ie_not_supported') }}</div>
+        <div class="ie-text">
           {{ $t('ie_use_modern_browser') }}
         </div>
-        <div class="flex justify-end gap-4">
-          <a class="btn" href="https://www.google.cn/chrome/" target="_blank" rel="noreferrer">{{ $t('download_chrome') }}</a>
-          <button class="btn-secondary" type="button" @click="closeIEDialog">{{ $t('i_understand') }}</button>
+        <div class="ie-actions">
+          <a class="ie-btn ie-btn--ghost" href="https://www.google.cn/chrome/" target="_blank" rel="noreferrer">
+            {{ $t('download_chrome') }}
+          </a>
+          <button class="ie-btn ie-btn--primary" type="button" @click="closeIEDialog">{{ $t('i_understand') }}</button>
         </div>
       </div>
     </div>
@@ -34,19 +36,90 @@ function closeIEDialog() {
 
 <style scoped lang="scss">
 .ie-mask {
-  @apply fixed left-0 top-0 right-0 bottom-0 bg-black/35 z-9998;
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: var(--backdrop);
 }
 
 .ie-dialog {
-  @apply fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-102 max-w-90vw bg-white text-black rounded-lg shadow-lg z-9999 p-6;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  box-sizing: border-box;
+  width: min(408px, calc(100vw - 32px));
+  padding: 24px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-dialog);
 }
 
-.ie-dialog .btn {
-  @apply inline-flex items-center justify-center h-8 px-4 rounded-md bg-blue-500 text-white text-sm font-medium no-underline;
+.ie-title {
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
-.ie-dialog .btn-secondary {
-  @apply inline-flex items-center justify-center h-8 px-4 rounded-md bg-gray-200 text-gray-800 text-sm font-medium no-underline border border-gray-300 cp;
-  border: 1px solid #ddd;
+.ie-text {
+  margin-top: 10px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ie-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+  flex-wrap: wrap;
+}
+
+.ie-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+
+  &--ghost {
+    background: transparent;
+    border: 1px solid var(--hairline);
+    color: var(--ink);
+
+    &:hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: var(--paper);
+    }
+  }
+
+  &--primary {
+    background: var(--green);
+    border: 1px solid var(--green);
+    color: var(--on-green);
+
+    &:hover {
+      background: var(--green-deep);
+      border-color: var(--green-deep);
+    }
+  }
 }
 </style>

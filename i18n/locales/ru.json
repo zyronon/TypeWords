@@ -105,7 +105,6 @@
 	"select_dict_to_start": "Выберите словарь, чтобы начать обучение",
 	"select_dict": "Выбрать словарь",
 	"change_progress": "Изменить прогресс",
-	"estimated_completion": "Предполагаемая дата завершения",
 	"current_progress": "Текущий прогресс",
 	"learned": "Изучено",
 	"completed_review_stage": "Обучение завершено — переход к общему повторению",

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { _getAccomplishDays } from '@/core/utils'
-import { BaseButton, InputNumber, Slider, Tooltip, Toast } from '@/base'
-import { defineAsyncComponent, watch } from 'vue'
+import { BaseButton, BaseInput, InputNumber, Slider, Tooltip, Toast } from '@/base'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { useSettingStore } from '@/core/stores/setting'
 import ChangeLastPracticeIndexDialog from './ChangeLastPracticeIndexDialog.vue'
 import { useRuntimeStore } from '@/core/stores/runtime'
-import { BaseInput } from '@/base'
 
 const Dialog = defineAsyncComponent(() => import('@/base/dialog/Dialog.vue'))
 
@@ -27,6 +26,21 @@ let show = $ref(false)
 let tempPerDayStudyNumber = $ref(0)
 let tempWordReviewRatio = $ref(0)
 let tempLastLearnIndex = $ref(0)
+
+const totalWords = computed(() => {
+  return Number(runtimeStore.editDict.length || runtimeStore.editDict.words?.length || 0)
+})
+
+const sliderMax = computed(() => Math.max(1, runtimeStore.editDict.words?.length || totalWords.value || 1))
+
+const estimatedDays = computed(() => {
+  const remaining = Math.max(0, Number(runtimeStore.editDict.length || 0) - Number(tempLastLearnIndex || 0))
+  return _getAccomplishDays(remaining, Number(tempPerDayStudyNumber) || 0)
+})
+
+const maxReviewWords = computed(() => {
+  return Math.max(0, Math.floor((Number(tempPerDayStudyNumber) || 0) * (Number(tempWordReviewRatio) || 0)))
+})
 
 async function changePerDayStudyNumber() {
   runtimeStore.editDict.perDayStudyNumber = Number(tempPerDayStudyNumber)
@@ -61,74 +75,78 @@ watch(
     :onConfirm="changePerDayStudyNumber"
     @ok="emit('ok')"
   >
-    <div class="target-modal color-main" id="mode">
-      <div class="text-center mt-4">
-        <span
-          >{{ $t('total') }}<span class="target-number mx-2">{{ runtimeStore.editDict.length }}</span
-          >{{ $t('words_count') }}，</span
-        >
-        <span
-          >{{ $t('estimated')
-          }}<span class="target-number mx-2">{{
-            _getAccomplishDays(runtimeStore.editDict.length - tempLastLearnIndex, tempPerDayStudyNumber)
-          }}</span
-          >{{ $t('days_to_complete') }}</span
-        >
+    <div class="settings-dialog" id="mode">
+      <div class="settings-summary">
+        <div class="summary-stat">
+          <span class="summary-label">{{ $t('total_words') }}</span>
+          <span class="summary-value">{{ totalWords }}<small>{{ $t('word_unit') }}</small></span>
+        </div>
+        <span class="summary-rule" aria-hidden="true"></span>
+        <div class="summary-stat">
+          <span class="summary-label">{{ $t('estimated') }}</span>
+          <span class="summary-value">{{ estimatedDays }}<small>{{ $t('days_to_complete') }}</small></span>
+        </div>
       </div>
 
-      <div class="text-center mt-4 mb-8 flex gap-1 items-end justify-center">
-        <span>{{ $t('from_word') }}</span>
-        <div class="w-20">
-          <BaseInput class="target-number" v-model="tempLastLearnIndex" />
-        </div>
-        <span>{{ $t('start_daily') }}</span>
-        <div class="w-16">
-          <BaseInput class="target-number" v-model="tempPerDayStudyNumber" />
-        </div>
-        <span>{{ $t('new_words_count2') }}</span>
-        <span>，最多复习</span>
-        <div class="target-number mx-2">
-          {{ tempPerDayStudyNumber * tempWordReviewRatio || '-' }}
-        </div>
-        <span>{{ $t('words') }}</span>
-      </div>
-
-      <div class="mb-4 space-y-2">
-        <div class="flex items-center gap-space">
-          <Tooltip :title="$t('review_ratio_tooltip')">
-            <div class="flex items-center gap-1 w-20 break-keep">
-              <span>{{ $t('review_ratio') }}</span>
-              <IconFluentQuestionCircle20Regular />
-            </div>
-          </Tooltip>
-          <InputNumber :min="0" :max="10" v-model="tempWordReviewRatio" />
-        </div>
-        <div class="flex" v-if="!tempWordReviewRatio">
-          <div class="w-23 flex-shrink-0"></div>
-          <div class="text-sm text-gray-500">
-            <div>{{ $t('review_ratio_notice_1') }}</div>
-            <div>{{ $t('review_ratio_notice_2') }}</div>
+      <section class="setting-group">
+        <div class="setting-head">
+          <span class="setting-label">{{ $t('daily_new_words') }}</span>
+          <div class="num-field">
+            <BaseInput
+              v-model="tempPerDayStudyNumber"
+              class="num-input"
+              inputmode="numeric"
+              :aria-label="$t('daily_new_words')"
+            />
+            <span class="num-unit">{{ $t('word_unit') }}</span>
           </div>
         </div>
-      </div>
-
-      <div class="flex mb-4 gap-space">
-        <span class="shrink-0 w-20">{{ $t('daily_learning') }}</span>
-        <Slider show-text class="mt-1" :min="1" :max="500" v-model="tempPerDayStudyNumber" />
-      </div>
-      <div class="flex gap-space">
-        <span class="shrink-0 w-20">{{ $t('learning_progress') }}</span>
-        <div class="flex-1">
-          <Slider
-            :min="0"
-            show-text
-            class="my-1"
-            :max="runtimeStore.editDict.words.length"
-            v-model="tempLastLearnIndex"
-          />
-          <BaseButton @click="show = true">{{ $t('select_from_dict') }}</BaseButton>
+        <div class="setting-slider">
+          <Slider show-text :min="1" :max="500" v-model="tempPerDayStudyNumber" />
         </div>
-      </div>
+      </section>
+
+      <section class="setting-group">
+        <div class="setting-head">
+          <span class="setting-label">
+            <span>{{ $t('review_ratio') }}</span>
+            <Tooltip :title="$t('review_ratio_tooltip')">
+              <button type="button" class="help-btn" :aria-label="$t('review_ratio_tooltip')">
+                <IconFluentQuestionCircle20Regular aria-hidden="true" />
+              </button>
+            </Tooltip>
+          </span>
+          <div class="setting-trailing">
+            <InputNumber :min="0" :max="10" v-model="tempWordReviewRatio" />
+            <span class="setting-hint">{{ $t('max_review_words') }} {{ maxReviewWords || '-' }} {{ $t('word_unit') }}</span>
+          </div>
+        </div>
+        <p v-if="!tempWordReviewRatio" class="setting-note">
+          {{ $t('review_ratio_notice_1') }}
+          {{ $t('review_ratio_notice_2') }}
+        </p>
+      </section>
+
+      <section class="setting-group setting-group--last">
+        <div class="setting-head">
+          <span class="setting-label">{{ $t('learning_progress') }}</span>
+          <div class="num-field">
+            <BaseInput
+              v-model="tempLastLearnIndex"
+              class="num-input"
+              inputmode="numeric"
+              :aria-label="$t('start_position')"
+            />
+            <span class="num-unit">/ {{ totalWords }}</span>
+          </div>
+        </div>
+        <div class="setting-slider">
+          <Slider :min="0" show-text :max="sliderMax" v-model="tempLastLearnIndex" />
+        </div>
+        <div class="setting-action-row">
+          <BaseButton type="info" size="small" @click="show = true">{{ $t('select_from_dict') }}</BaseButton>
+        </div>
+      </section>
     </div>
   </Dialog>
   <ChangeLastPracticeIndexDialog
@@ -143,92 +161,212 @@ watch(
 </template>
 
 <style scoped lang="scss">
-.target-modal {
-  width: 35rem;
+.settings-dialog {
+  width: min(520px, calc(100vw - 64px));
+  color: var(--ink);
+}
 
-  .mode-item {
-    @apply w-50% border border-blue border-solid p-2 rounded-lg cursor-pointer;
-  }
+.settings-summary {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  padding: 2px 0 16px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
 
-  .active {
-    @apply bg-blue color-white;
+.summary-stat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.summary-label {
+  color: var(--ink-faint);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+}
+
+.summary-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--ink);
+  font-family: var(--font-en);
+  font-size: 30px;
+  line-height: 1.05;
+  font-variant-numeric: lining-nums;
+
+  small {
+    color: var(--ink-faint);
+    font-family: var(--font-ui);
+    font-size: 11.5px;
+    font-weight: 400;
   }
 }
 
+.summary-rule {
+  width: 1px;
+  background: var(--hairline);
+}
 
-@media (max-width: 768px) {
-  .target-modal {
-    width: 90vw !important;
-    max-width: 400px;
-    padding: 0 1rem;
+.setting-group {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline-soft);
 
-    // 模式选择
-    .center .flex.gap-4 {
-      width: 100%;
-      flex-direction: column;
-      height: auto;
-      gap: 0.8rem;
-
-      .mode-item {
-        width: 100%;
-        padding: 1rem;
-
-        .title {
-          font-size: 1rem;
-        }
-
-        .desc {
-          font-size: 0.85rem;
-          margin-top: 0.5rem;
-        }
-      }
-    }
-
-    // 统计显示
-    .text-center {
-      font-size: 0.9rem;
-
-      .text-3xl {
-        font-size: 1.5rem;
-      }
-    }
-
-    // 滑块控件
-    .flex.mb-4,
-    .flex.mb-6 {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.5rem;
-
-      span {
-        width: 100%;
-      }
-
-      .flex-1 {
-        width: 100%;
-      }
-    }
-
-    // 按钮
-    .base-button {
-      width: 100%;
-      min-height: 44px;
-    }
+  &--last {
+    padding-bottom: 4px;
+    border-bottom: 0;
   }
 }
 
-@media (max-width: 480px) {
-  .target-modal {
-    width: 95vw !important;
-    padding: 0 0.5rem;
+.setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-height: 38px;
+}
 
-    .text-center {
-      font-size: 0.8rem;
+.setting-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
 
-      .text-3xl {
-        font-size: 1.2rem;
-      }
-    }
+.help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: help;
+  transition: color 0.15s ease;
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  &:hover {
+    color: var(--green);
+  }
+}
+
+.setting-trailing {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 10px;
+}
+
+.setting-hint {
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.num-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.num-input {
+  width: 76px;
+
+  :deep(.base-input) {
+    min-height: 36px;
+    padding: 0 6px;
+    background: var(--paper);
+  }
+
+  :deep(.inner) {
+    height: 34px;
+    text-align: center;
+    font-family: var(--font-en);
+    font-size: 18px;
+    font-variant-numeric: lining-nums;
+  }
+}
+
+.num-unit {
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.setting-slider {
+  margin-top: 8px;
+}
+
+.setting-note {
+  margin: 6px 0 0;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.setting-action-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 10px;
+}
+
+@media (max-width: 720px) {
+  .settings-dialog {
+    width: 100%;
+  }
+
+  .settings-summary {
+    gap: 14px;
+  }
+
+  .summary-value {
+    font-size: 26px;
+  }
+
+  .setting-head {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .setting-trailing {
+    justify-content: flex-start;
+  }
+
+  .num-input :deep(.base-input) {
+    min-height: 40px;
+  }
+
+  .num-input :deep(.inner) {
+    height: 38px;
+  }
+
+  .setting-action-row :deep(.base-button) {
+    min-height: 44px;
+  }
+
+  .help-btn {
+    width: 32px;
+    height: 32px;
   }
 }
 </style>

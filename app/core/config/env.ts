@@ -88,11 +88,12 @@ export const TourConfig = {
   total: 4,
 }
 
+const LIB_BASE_URL = ENV.LIBS_URL.replace(/\/+$/, '')
 export const LIB_JS_URL = {
-  SHEPHERD: `${ENV.LIBS_URL}/Shepherd.14.5.1.mjs.js`,
-  SNAPDOM: `${ENV.LIBS_URL}/snapdom.min.js`,
-  JSZIP: `${ENV.LIBS_URL}/jszip.min.js`,
-  XLSX: `${ENV.LIBS_URL}/xlsx.full.min.js`,
+  SHEPHERD: `${LIB_BASE_URL}/Shepherd.14.5.1.mjs.js`,
+  SNAPDOM: `${LIB_BASE_URL}/snapdom.min.js`,
+  JSZIP: `${LIB_BASE_URL}/jszip.min.js`,
+  XLSX: `${LIB_BASE_URL}/xlsx.full.min.js`,
 }
 export const PronunciationApi = 'https://dict.youdao.com/dictvoice?audio='
 export const DefaultShortcutKeyMap = {

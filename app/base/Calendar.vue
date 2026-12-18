@@ -56,12 +56,6 @@ type Cell = {
 
 const weekStart = computed(() => startOfIsoWeek(viewWeekAnchor.value))
 
-const weekEnd = computed(() => {
-  const d = new Date(weekStart.value)
-  d.setDate(d.getDate() + 6)
-  return d
-})
-
 const weekCells = computed((): Cell[] => {
   const out: Cell[] = []
   const tKey = todayKey.value
@@ -151,14 +145,12 @@ function onSelectCell(cell: Cell) {
   <div class="study-calendar">
     <div class="cal-header">
       <BaseButton v-if="viewMode === 'month'" type="info" size="small" @click="prevMonth" aria-label="上月">
-        ‹
+        <IconFluentChevronLeft20Regular width="16" aria-hidden="true" />
       </BaseButton>
       <div v-else class="cal-header-lead" aria-hidden="true" />
 
-      <div class="text-lg font-bold">
-        <div v-if="viewMode === 'week'" class="">
-          {{ weekHeaderTitle }}
-        </div>
+      <div class="cal-title">
+        <template v-if="viewMode === 'week'">{{ weekHeaderTitle }}</template>
         <template v-else>{{ monthTitle }}</template>
       </div>
 
@@ -168,12 +160,13 @@ function onSelectCell(cell: Cell) {
           size="small"
           class="cal-toggle"
           :title="viewMode === 'week' ? '展开月视图' : '回到周视图'"
+          :aria-label="viewMode === 'week' ? '展开月视图' : '回到周视图'"
           @click="toggleViewMode"
         >
           {{ viewMode === 'week' ? '月' : '周' }}
         </BaseButton>
         <BaseButton v-if="viewMode === 'month'" type="info" size="small" @click="nextMonth" aria-label="下月">
-          ›
+          <IconFluentChevronRight20Regular width="16" aria-hidden="true" />
         </BaseButton>
       </div>
     </div>
@@ -191,9 +184,11 @@ function onSelectCell(cell: Cell) {
           'cal-cell--today': cell.isToday,
           'cal-cell--marked': cell.hasHighlight,
         }"
+        :title="cell.dateKey"
+        :aria-label="cell.dateKey"
         @click="onSelectCell(cell)"
       >
-        {{ cell.day }}
+        <span class="cal-cell__day">{{ cell.day }}</span>
       </button>
     </div>
   </div>
@@ -201,6 +196,7 @@ function onSelectCell(cell: Cell) {
 
 <style scoped lang="scss">
 .study-calendar {
+  width: 100%;
   min-width: 280px;
   max-width: 360px;
 }
@@ -214,17 +210,19 @@ function onSelectCell(cell: Cell) {
 }
 
 .cal-header-lead {
-  width: 2rem;
+  width: 34px;
   flex-shrink: 0;
 }
 
 .cal-title {
   flex: 1;
   min-width: 0;
+  font-family: var(--font-serif);
   font-weight: 600;
-  font-size: 14px;
+  font-size: 16px;
   text-align: center;
-  line-height: 1.3;
+  line-height: 1.4;
+  color: var(--ink);
 }
 
 .cal-header-actions {
@@ -235,7 +233,7 @@ function onSelectCell(cell: Cell) {
 }
 
 .cal-toggle {
-  min-width: 2rem;
+  min-width: 34px;
 }
 
 .cal-weekdays {
@@ -247,8 +245,8 @@ function onSelectCell(cell: Cell) {
 
 .cal-weekday {
   text-align: center;
-  font-size: 12px;
-  color: #888;
+  font-size: 11px;
+  color: var(--ink-faint);
 }
 
 .cal-grid {
@@ -262,37 +260,62 @@ function onSelectCell(cell: Cell) {
 }
 
 .cal-cell {
+  position: relative;
   aspect-ratio: 1;
   min-height: 36px;
-  border: none;
-  border-radius: 8px;
-  background: var(--color-second, #f3f4f6);
-  color: inherit;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-en);
   font-size: 14px;
   cursor: pointer;
   padding: 0;
-  transition: background 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 
   &:hover {
-    filter: brightness(0.97);
+    background: var(--paper-sunken);
   }
 
   &--muted {
-    opacity: 0.45;
+    opacity: 0.4;
   }
 
   &--marked {
-    background: #409eff;
-    color: #fff;
+    background: var(--green-wash);
+    color: var(--green);
     font-weight: 600;
+
+    &::after {
+      content: '';
+      position: absolute;
+      bottom: 5px;
+      left: 50%;
+      width: 3px;
+      height: 3px;
+      margin-left: -1.5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
   }
 
   &--today {
-    box-shadow: 0 0 0 2px #409eff inset;
+    box-shadow: inset 0 0 0 1.5px var(--green);
   }
 
   &--marked.cal-cell--today {
-    box-shadow: 0 0 0 2px #fff inset;
+    box-shadow: inset 0 0 0 1.5px var(--green);
+  }
+}
+
+@media (max-width: 720px) {
+  .cal-cell {
+    min-height: 40px;
   }
 }
 </style>

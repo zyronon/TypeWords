@@ -30,6 +30,6 @@ const highlightedText = computed(() =>
 
 <style scoped lang="scss">
 :deep(.highlight-word) {
-  color: var(--color-select-bg);
+  color: var(--green);
 }
 </style>

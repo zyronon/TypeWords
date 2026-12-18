@@ -1,12 +1,12 @@
 <template>
   <div class="question-form en-article-family">
     <div class="flex items-center justify-between">
-      <div class="font-bold">Multiple choice questions {{ $t('multiple_choice') }}</div>
+      <div class="qf-title">{{ $t('multiple_choice') }}</div>
       <div v-if="false">
-        <button v-if="!started" class="bg-blue-600 text-white px-4 py-1 rounded" @click="startExam">
+        <button v-if="!started" class="qf-action" @click="startExam">
           {{ $t('start') }}
         </button>
-        <span v-if="started" class="text-red-600 font-semibold font-family">
+        <span v-if="started" class="qf-countdown">
           {{ $t('countdown') }}：{{ timeLeft }} {{ $t('seconds') }}
         </span>
       </div>
@@ -29,8 +29,8 @@
     </form>
 
     <div class="center items-center gap-2 mt-10">
-      <button class="bg-green-600 text-white px-6 py-2 rounded" @click="submitAll">{{ $t('submit_exam') }}</button>
-      <span class="text-xl">{{ $t('exam_color_hint') }}</span>
+      <button class="qf-action qf-action--primary" @click="submitAll">{{ $t('submit_exam') }}</button>
+      <span class="qf-hint">{{ $t('exam_color_hint') }}</span>
     </div>
   </div>
 </template>
@@ -88,4 +88,49 @@ const submitAll = () => {
 }
 </script>
 
-<style scoped></style>
+<style scoped lang="scss">
+.qf-title {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.qf-action {
+  padding: 8px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  &--primary {
+    border-color: var(--green);
+    background: var(--green);
+    color: var(--on-green);
+
+    &:hover {
+      background: var(--green-deep);
+      color: var(--on-green);
+    }
+  }
+}
+
+.qf-hint {
+  color: var(--ink-faint);
+  font-size: 12.5px;
+}
+
+.qf-countdown {
+  color: var(--red);
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+</style>
