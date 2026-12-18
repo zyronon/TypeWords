@@ -206,7 +206,7 @@ function previewTtsVoice(voiceName: string) {
 
 <style scoped lang="scss">
 .line {
-  border-bottom: 1px solid var(--color-line, #c4c3c3);
+  border-bottom: 1px solid var(--hairline-soft);
   margin: 0.8rem 0;
 }
 </style>

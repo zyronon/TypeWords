@@ -53,7 +53,7 @@ const isVolume = computed(() => props.type === 'volume')
           :key="String(item.key)"
           class="flex items-center gap-2 w-full pl-2"
         >
-          <span class="text-sm text-gray-500 dark:text-gray-400 w-20 flex-shrink-0 truncate">
+          <span class="sound-sub-label">
             {{ $t(item.labelKey) }}
           </span>
           <Slider
@@ -71,3 +71,16 @@ const isVolume = computed(() => props.type === 'volume')
     </div>
   </SettingItem>
 </template>
+
+<style scoped lang="scss">
+.sound-sub-label {
+  width: 80px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+</style>

@@ -32,7 +32,7 @@ import { Supabase } from '@/core/utils/supabase.ts'
 import BackupGateDialog from '@/components/dialog/BackupGateDialog.vue'
 
 import { createClient } from '@supabase/supabase-js'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { BackupData, Snapshot } from '@/core'
 
 const Dialog = defineAsyncComponent(() => import('@/base/dialog/Dialog.vue'))
@@ -48,6 +48,7 @@ type HistoryBackupMeta = HistoryBackupIndexItem & {
 }
 
 let route = useRoute()
+const router = useRouter()
 const { t } = useI18n()
 let title = APP_NAME + t('setting_page_title_suffix')
 useSeoMeta({
@@ -60,7 +61,25 @@ useSeoMeta({
   twitterDescription: title,
 })
 
-const tabIndex = $ref(Number(route?.query?.index ?? 0))
+let tabIndex = $ref(Number(route?.query?.index ?? 0))
+
+function selectTab(index: number) {
+  editShortcutKey = ''
+  tabIndex = index
+  if (Number(route.query.index ?? 0) !== index) {
+    router.replace({ query: { ...route.query, index: String(index) } })
+  }
+}
+
+watch(
+  () => route.query.index,
+  value => {
+    const next = Number(value ?? 0)
+    if (Number.isFinite(next) && next >= 0 && next <= 9 && next !== tabIndex) {
+      tabIndex = next
+    }
+  }
+)
 const settingStore = useSettingStore()
 const runtimeStore = useRuntimeStore()
 const store = useBaseStore()
@@ -569,387 +588,750 @@ function disable360() {
 
 <template>
   <BasePage>
-    <div class="setting text-md card flex flex-col" style="height: calc(100vh - 3rem)">
-      <div class="page-title text-align-center">{{ $t('setting') }}</div>
-      <div class="flex flex-1 overflow-hidden gap-4">
-        <div class="left">
-          <div class="tabs">
-            <div class="tab" :class="tabIndex === 0 && 'active'" @click="tabIndex = 0">
-              <IconFluentSettings20Regular />
-              <span>{{ $t('general_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 1 && 'active'" @click="tabIndex = 1">
-              <IconFluentBot20Regular />
-              <span>{{ $t('fsrs_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 2 && 'active'" @click="tabIndex = 2">
-              <IconFluentTextUnderlineDouble20Regular />
-              <span>{{ $t('word_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 3 && 'active'" @click="tabIndex = 3">
-              <IconFluentBookLetter20Regular />
-              <span>{{ $t('article_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 4 && 'active'" @click="tabIndex = 4">
-              <IconClarityVolumeUpLine />
-              <span>{{ $t('sound_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 5 && 'active'" @click="tabIndex = 5">
-              <IconFluentDatabasePerson20Regular />
-              <span>{{ $t('data_management') }}</span>
-            </div>
+    <div class="settings-page">
+      <header class="settings-head">
+        <span class="settings-eyebrow">{{ APP_NAME }}</span>
+        <h1 class="settings-title">{{ $t('setting') }}</h1>
+      </header>
 
-            <div class="tab" :class="tabIndex === 6 && 'active'" @click="tabIndex = 6">
-              <IconFluentCloudSync20Regular />
-              <span>{{ $t('data_sync') }}</span>
-              <div class="red-point" v-if="runtimeStore.isError"></div>
-            </div>
-            <div class="tab" :class="tabIndex === 7 && 'active'" @click="tabIndex = 7">
-              <IconFluentKeyboardLayoutFloat20Regular />
-              <span>{{ $t('shortcut_settings') }}</span>
-            </div>
-            <div class="tab" :class="tabIndex === 8 && 'active'" @click="tabIndex = 8">
-              <IconFluentTextBulletListSquare20Regular />
-              <span>{{ $t('update_log') }}</span>
-              <!--              <div class="red-point" v-if="runtimeStore.isNew"></div>-->
-            </div>
-            <div class="tab" :class="tabIndex === 9 && 'active'" @click="tabIndex = 9">
-              <IconFluentPerson20Regular />
-              <span>{{ $t('about') }}</span>
-            </div>
-          </div>
-        </div>
-        <div class="col-line"></div>
-        <div class="flex-1 overflow-y-auto overflow-x-hidden pr-4 content">
+      <div class="settings-layout">
+        <nav class="settings-tabs" role="tablist" :aria-label="$t('setting')">
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 0 }" :aria-selected="tabIndex === 0" @click="selectTab(0)">
+            <IconFluentSettings20Regular width="17" aria-hidden="true" /><span>{{ $t('general_settings') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 1 }" :aria-selected="tabIndex === 1" @click="selectTab(1)">
+            <IconFluentBot20Regular width="17" aria-hidden="true" /><span>{{ $t('fsrs_settings') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 2 }" :aria-selected="tabIndex === 2" @click="selectTab(2)">
+            <IconFluentTextUnderlineDouble20Regular width="17" aria-hidden="true" /><span>{{ $t('word_settings') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 3 }" :aria-selected="tabIndex === 3" @click="selectTab(3)">
+            <IconFluentBookLetter20Regular width="17" aria-hidden="true" /><span>{{ $t('article_settings') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 4 }" :aria-selected="tabIndex === 4" @click="selectTab(4)">
+            <IconClarityVolumeUpLine width="17" aria-hidden="true" /><span>{{ $t('sound_settings') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 5 }" :aria-selected="tabIndex === 5" @click="selectTab(5)">
+            <IconFluentDatabasePerson20Regular width="17" aria-hidden="true" /><span>{{ $t('data_management') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 6 }" :aria-selected="tabIndex === 6" @click="selectTab(6)">
+            <IconFluentCloudSync20Regular width="17" aria-hidden="true" /><span>{{ $t('data_sync') }}</span>
+            <i v-if="runtimeStore.isError" class="tab-dot" aria-hidden="true"></i>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 7 }" :aria-selected="tabIndex === 7" @click="selectTab(7)">
+            <IconFluentKeyboardLayoutFloat20Regular width="17" aria-hidden="true" /><span>{{ $t('shortcut_settings') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 8 }" :aria-selected="tabIndex === 8" @click="selectTab(8)">
+            <IconFluentTextBulletListSquare20Regular width="17" aria-hidden="true" /><span>{{ $t('update_log') }}</span>
+          </button>
+          <button type="button" role="tab" class="settings-tab" :class="{ active: tabIndex === 9 }" :aria-selected="tabIndex === 9" @click="selectTab(9)">
+            <IconFluentPerson20Regular width="17" aria-hidden="true" /><span>{{ $t('about') }}</span>
+          </button>
+        </nav>
+
+        <section class="settings-content" role="tabpanel">
           <CommonSetting v-if="tabIndex === 0" />
           <FsrsSetting v-if="tabIndex === 1" />
           <WordSetting v-if="tabIndex === 2" />
           <ArticleSetting v-if="tabIndex === 3" />
           <SoundSetting v-if="tabIndex === 4" />
 
-          <div v-if="tabIndex === 5">
-            <!--            导出数据-->
-            <SettingItem
-              :title="$t('export_data_title')"
-              :desc="$t('data_saved_locally') + $t('export_data_desc_suffix', { appName: APP_NAME })"
-            >
-              <BaseButton size="large" :loading="exportLoading" @click="exportData()">{{
-                $t('export_data_backup')
-              }}</BaseButton>
-            </SettingItem>
-            <div class="text-gray text-sm">💾 {{ $t('export_zip_hint') }}</div>
-            <div class="line my-3"></div>
-
-            <!--            导入数据-->
-            <SettingItem :title="$t('import_data_title')">
-              <BaseButton size="large" @click="openGate('import')" :loading="importLoading">{{
-                $t('import_data_restore')
-              }}</BaseButton>
-            </SettingItem>
-            <i18n-t keypath="import_overwrite_warning" tag="span">
-              <strong class="color-red">{{ $t('complete_overflow') }}</strong>
-            </i18n-t>
-
-            <div class="line my-3"></div>
-            <SettingItem :title="$t('other')"> </SettingItem>
-            <div class="flex gap-space">
-              <BaseButton size="large" @click="openHistoryDialog">{{ $t('history_data') }}</BaseButton>
-              <PopConfirm :title="$t('clear_all_data_confirm')" @confirm="clearAllData">
-                <BaseButton size="large">{{ $t('clear_all_data') }}</BaseButton>
-              </PopConfirm>
-              <PopConfirm
-                title="不要乱点，点击后会使导出功能失效，仅适用于： Mac 版本 360 极速浏览器"
-                @confirm="disable360"
+          <div v-if="tabIndex === 5" class="settings-panel">
+            <div class="settings-section">
+              <h2 class="panel-title">{{ $t('data_management') }}</h2>
+              <SettingItem
+                :title="$t('export_data_title')"
+                :desc="$t('data_saved_locally') + $t('export_data_desc_suffix', { appName: APP_NAME })"
               >
-                <BaseButton size="large" type="info">跳过导出</BaseButton>
-              </PopConfirm>
+                <BaseButton size="large" :loading="exportLoading" @click="exportData()">{{ $t('export_data_backup') }}</BaseButton>
+              </SettingItem>
+              <p class="panel-note">{{ $t('export_zip_hint') }}</p>
             </div>
-          </div>
 
-          <div v-if="tabIndex === 6">
-            <p class="text-red font-bold">过时功能：由于经常同步失败，不再推荐继续使用，请等待官方同步功能</p>
-            <!--          Supabase 设置  -->
-            <SettingItem :title="$t('supabase_config')" :desc="$t('supabase_config_desc')">
-              <div v-if="sbStatus.status !== 'idle'" class="mt-2 text-sm">
-                <span v-if="sbStatus.status === 'success'" class="text-green">{{ $t('sync_status_running') }}</span>
-                <span v-else-if="sbStatus.status === 'error'" class="text-red">
-                  {{ $t('sync_status_failed') }}{{ sbStatus.statusMessage ? `（${sbStatus.statusMessage}）` : '' }}
-                </span>
-                <span v-else-if="sbStatus.status === 'syncing'">{{ $t('sync_status_syncing') }}</span>
-              </div>
-            </SettingItem>
+            <div class="settings-section">
+              <SettingItem :title="$t('import_data_title')">
+                <BaseButton size="large" type="info" @click="openGate('import')" :loading="importLoading">{{ $t('import_data_restore') }}</BaseButton>
+              </SettingItem>
+              <p class="panel-note is-danger">
+                <i18n-t keypath="import_overwrite_warning" tag="span">
+                  <strong>{{ $t('complete_overflow') }}</strong>
+                </i18n-t>
+              </p>
+            </div>
 
-            <div class="mb-6">
-              <div>
-                {{ $t('supabase_website') }}
-                <a href="https://supabase.com/" target="_blank">https://supabase.com/</a>
-              </div>
-              <div>
-                {{ $t('supabase_tutorial') }}
-                <a href="https://www.kdocs.cn/l/cduLx52XXXgw" target="_blank">https://www.kdocs.cn/l/cduLx52XXXgw</a>
-              </div>
-              <div>
-                {{ $t('supabase_intro', { appName: APP_NAME }) }}
+            <div class="settings-section">
+              <h2 class="panel-title">{{ $t('other') }}</h2>
+              <div class="settings-button-row">
+                <BaseButton size="large" type="info" @click="openHistoryDialog">{{ $t('history_data') }}</BaseButton>
               </div>
             </div>
 
-            <div class="relative">
-              <Form ref="sbFormRef" :rules="sbFormRules" :model="sbForm">
-                <FormItem label="Url" prop="url">
-                  <BaseInput v-model="sbForm.url" />
-                </FormItem>
-                <FormItem label="Key" prop="key">
-                  <BaseInput v-model="sbForm.key" />
-                </FormItem>
-              </Form>
-              <div class="flex justify-end">
-                <BaseButton size="large" @click="removeSbConfig" :disabled="!canSyncToServe">{{
-                  $t('delete_config')
-                }}</BaseButton>
-                <BaseButton
-                  size="large"
-                  @click="openSupabaseSaveGate"
-                  :loading="configLoading"
-                  :disabled="!canSyncToServe"
-                  >{{ runtimeStore.isError ? $t('retry') : $t('save_config') }}</BaseButton
+            <div class="settings-section settings-danger">
+              <h2 class="panel-title">{{ $t('danger_zone') }}</h2>
+              <div class="settings-button-row">
+                <PopConfirm :title="$t('clear_all_data_confirm')" @confirm="clearAllData">
+                  <BaseButton size="large" type="info">{{ $t('clear_all_data') }}</BaseButton>
+                </PopConfirm>
+                <PopConfirm
+                  title="不要乱点，点击后会使导出功能失效，仅适用于： Mac 版本 360 极速浏览器"
+                  @confirm="disable360"
                 >
-              </div>
-              <div
-                class="absolute top-0 left-0 w-full h-full bg-white opacity-80 cursor-not-allowed z-10 center rounded-md"
-                v-if="!canSyncToServe"
-              >
-                <div class="text-red">{{ $t('custom_audio_sync_disabled') }}</div>
+                  <BaseButton size="large" type="info">{{ $t('skip_export') }}</BaseButton>
+                </PopConfirm>
               </div>
             </div>
           </div>
 
-          <div class="body" v-if="tabIndex === 7">
-            <div class="row">
-              <label class="main-title">{{ $t('function') }}</label>
-              <div class="wrapper">{{ $t('shortcut_key') }}</div>
+          <div v-if="tabIndex === 6" class="settings-panel">
+            <div class="settings-section">
+              <p class="sync-deprecated-note">{{ $t('sync_deprecated_hint') }}</p>
+              <SettingItem :title="$t('supabase_config')" :desc="$t('supabase_config_desc')">
+                <div v-if="sbStatus.status !== 'idle'" class="sync-status">
+                  <span v-if="sbStatus.status === 'success'" class="is-success">{{ $t('sync_status_running') }}</span>
+                  <span v-else-if="sbStatus.status === 'error'" class="is-error">
+                    {{ $t('sync_status_failed') }}{{ sbStatus.statusMessage ? `（${sbStatus.statusMessage}）` : '' }}
+                  </span>
+                  <span v-else-if="sbStatus.status === 'syncing'">{{ $t('sync_status_syncing') }}</span>
+                </div>
+              </SettingItem>
+              <div class="sync-help-links">
+                <span>{{ $t('supabase_website') }} <a href="https://supabase.com/" target="_blank" rel="noreferrer">https://supabase.com/</a></span>
+                <span>{{ $t('supabase_tutorial') }} <a href="https://www.kdocs.cn/l/cduLx52XXXgw" target="_blank" rel="noreferrer">https://www.kdocs.cn/l/cduLx52XXXgw</a></span>
+                <span>{{ $t('supabase_intro', { appName: APP_NAME }) }}</span>
+              </div>
+
+              <div class="sync-form-wrap">
+                <Form ref="sbFormRef" :rules="sbFormRules" :model="sbForm">
+                  <FormItem label="Url" prop="url"><BaseInput v-model="sbForm.url" /></FormItem>
+                  <FormItem label="Key" prop="key"><BaseInput v-model="sbForm.key" /></FormItem>
+                </Form>
+                <div class="settings-button-row">
+                  <BaseButton size="large" @click="removeSbConfig" :disabled="!canSyncToServe">{{ $t('delete_config') }}</BaseButton>
+                  <BaseButton size="large" @click="openSupabaseSaveGate" :loading="configLoading" :disabled="!canSyncToServe">
+                    {{ runtimeStore.isError ? $t('retry') : $t('save_config') }}
+                  </BaseButton>
+                </div>
+                <div v-if="!canSyncToServe" class="sync-disabled-note">{{ $t('custom_audio_sync_disabled') }}</div>
+              </div>
             </div>
-            <div class="scroll">
-              <div class="row" v-for="item of Object.entries(settingStore.shortcutKeyMap)">
-                <label class="item-title">{{ getShortcutKeyName(item[0]) }}</label>
-                <div class="wrapper" @click="editShortcutKey = item[0]">
-                  <div class="set-key" v-if="editShortcutKey === item[0]">
-                    <input
-                      ref="shortcutInput"
-                      :value="item[1] ? item[1] : $t('no_shortcut_set')"
-                      readonly
-                      type="text"
-                      @blur="handleInputBlur"
-                    />
-                    <span @click.stop="editShortcutKey = ''"
-                      >{{ $t('press_key_to_set') }}，<span class="text-red!">{{
-                        $t('click_here_when_done')
-                      }}</span></span
-                    >
+          </div>
+
+          <div v-if="tabIndex === 7" class="settings-panel shortcuts-panel">
+            <div class="shortcut-head">
+              <span class="shortcut-head__label">{{ $t('function') }}</span>
+              <span class="shortcut-head__value">{{ $t('shortcut_key') }}</span>
+            </div>
+            <div class="shortcut-list">
+              <div class="shortcut-row" v-for="item of Object.entries(settingStore.shortcutKeyMap)" :key="item[0]">
+                <label class="shortcut-label">{{ getShortcutKeyName(item[0]) }}</label>
+                <div class="shortcut-value" role="button" tabindex="0" @click="editShortcutKey = item[0]" @keydown.enter.prevent="editShortcutKey = item[0]">
+                  <div v-if="editShortcutKey === item[0]" class="set-key">
+                    <input :value="item[1] ? item[1] : $t('no_shortcut_set')" readonly type="text" @blur="handleInputBlur" />
+                    <span class="shortcut-capture-hint" @click.stop="editShortcutKey = ''">
+                      {{ $t('press_key_to_set') }} · {{ $t('click_here_when_done') }}
+                    </span>
                   </div>
-                  <div v-else>
-                    <div v-if="item[1]">{{ item[1] }}</div>
-                    <span v-else>{{ $t('no_shortcut_set') }}</span>
-                  </div>
+                  <kbd v-else-if="item[1]">{{ item[1] }}</kbd>
+                  <span v-else class="shortcut-empty">{{ $t('no_shortcut_set') }}</span>
                 </div>
               </div>
             </div>
-            <div class="row">
-              <label class="item-title"></label>
-              <div class="wrapper">
-                <BaseButton size="large" @click="resetShortcutKeyMap">{{ $t('restore_default') }}</BaseButton>
-              </div>
+            <div class="settings-button-row">
+              <BaseButton size="large" @click="resetShortcutKeyMap">{{ $t('restore_default') }}</BaseButton>
             </div>
           </div>
 
-          <!--          日志-->
           <Log v-if="tabIndex === 8" />
 
-          <div v-if="tabIndex === 9" class="center flex-col">
+          <div v-if="tabIndex === 9" class="settings-panel about-panel">
             <About />
-            <div class="text-md color-gray mt-10">Build {{ gitLastCommitHash }} {{ gitLastCommitTime }}</div>
+            <div class="build-info">Build {{ gitLastCommitHash }} {{ gitLastCommitTime }}</div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   </BasePage>
 
   <BackupGateDialog v-model="showBackupGate">
     <template v-slot="{ disabled }">
-      <BaseButton
-        size="large"
-        @click="doSaveSbConfig"
-        :disabled="disabled"
-        v-if="pendingNextAction === 'supabase_save'"
-        >{{ runtimeStore.isError ? $t('retry') : $t('save_config') }}</BaseButton
-      >
-      <BaseButton
-        size="large"
-        v-else-if="pendingNextAction === 'restore_history'"
-        @click="restoreHistoryData"
-        :disabled="disabled"
-        :loading="restoreLoading"
-      >
+      <BaseButton size="large" @click="doSaveSbConfig" :disabled="disabled" v-if="pendingNextAction === 'supabase_save'">
+        {{ runtimeStore.isError ? $t('retry') : $t('save_config') }}
+      </BaseButton>
+      <BaseButton size="large" v-else-if="pendingNextAction === 'restore_history'" @click="restoreHistoryData" :disabled="disabled" :loading="restoreLoading">
         {{ $t('restore_history_data') }}
       </BaseButton>
-
-      <UploadButton
-        @change="importData"
-        :disabled="disabled"
-        :loading="importLoading"
-        accept="application/json,.zip,application/zip"
-        v-else
-      >
+      <UploadButton @change="importData" :disabled="disabled" :loading="importLoading" accept="application/json,.zip,application/zip" v-else>
         {{ $t('import_data_restore') }}
       </UploadButton>
     </template>
   </BackupGateDialog>
 
   <Dialog v-model="showHistoryDialog" :title="$t('history_data_dialog_title')">
-    <div class="p-4 w-120 max-h-100 overflow-auto">
-      <div v-if="!historyBackups.length" class="color-gray">{{ $t('no_history_data') }}</div>
-      <div v-else class="flex flex-col gap-3">
-        <div>{{ $t('history_data_desc', { appName: APP_NAME }) }}</div>
-        <div v-for="(item, i) in historyBackups" :key="item.key" class="border rounded-md flex justify-between">
-          <div>
-            <div class="">{{ i + 1 }}{{ $t('index_version_label') }}{{ item.hash }}</div>
-            <div class="color-gray">{{ $t('auto_backup_time') }}{{ formatHistoryTime(item.createdAt) }}</div>
+    <div class="history-dialog">
+      <div v-if="!historyBackups.length" class="panel-note">{{ $t('no_history_data') }}</div>
+      <div v-else class="history-list">
+        <p class="panel-note">{{ $t('history_data_desc', { appName: APP_NAME }) }}</p>
+        <div v-for="(item, i) in historyBackups" :key="item.key" class="history-row">
+          <div class="history-row__meta">
+            <div class="history-row__title">{{ $t('index_version_label') }} {{ item.hash }}</div>
+            <div class="history-row__time">{{ $t('auto_backup_time') }} {{ formatHistoryTime(item.createdAt) }}</div>
           </div>
-          <div class="mt-2">
-            <BaseButton size="large" @click="openHistoryRestoreGate(item)" :disabled="restoreLoading">{{
-              $t('restore_this_version')
-            }}</BaseButton>
-          </div>
+          <BaseButton size="small" @click="openHistoryRestoreGate(item)" :disabled="restoreLoading">{{ $t('restore_this_version') }}</BaseButton>
         </div>
       </div>
     </div>
   </Dialog>
 
   <Dialog v-model="showSbFirstSyncChoiceDialog" :title="$t('remote_data_detected_title')">
-    <div class="p-4 w-120">
-      <div class="">{{ $t('remote_data_detected_desc') }}</div>
-      <div class="color-gray mt-2">{{ $t('push_local_desc') }}</div>
-      <div class="color-gray">{{ $t('pull_remote_desc') }}</div>
-      <div class="flex justify-end mt-4">
-        <BaseButton size="large" :loading="sbSyncChoiceLoading" @click="onSbFirstSyncChoice('push_local')">{{
-          $t('push_local')
-        }}</BaseButton>
-        <BaseButton size="large" :loading="sbSyncChoiceLoading" @click="onSbFirstSyncChoice('pull_remote')">{{
-          $t('pull_remote')
-        }}</BaseButton>
+    <div class="history-dialog">
+      <p class="history-choice-desc">{{ $t('remote_data_detected_desc') }}</p>
+      <p class="panel-note">{{ $t('push_local_desc') }}</p>
+      <p class="panel-note">{{ $t('pull_remote_desc') }}</p>
+      <div class="settings-button-row history-choice-actions">
+        <BaseButton size="large" :loading="sbSyncChoiceLoading" @click="onSbFirstSyncChoice('push_local')">{{ $t('push_local') }}</BaseButton>
+        <BaseButton size="large" type="primary" :loading="sbSyncChoiceLoading" @click="onSbFirstSyncChoice('pull_remote')">{{ $t('pull_remote') }}</BaseButton>
       </div>
     </div>
   </Dialog>
 </template>
 
 <style scoped lang="scss">
-.col-line {
-  border-right: 2px solid var(--color-line);
+.settings-page {
+  padding-top: 6px;
+  color: var(--ink);
 }
 
-.setting {
-  .left {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+.settings-head {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.settings-eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+
+.settings-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+  padding-top: 22px;
+}
+
+.settings-tabs {
+  position: sticky;
+  top: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 14px;
+}
+
+.settings-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  svg {
+    flex-shrink: 0;
+    color: var(--ink-faint);
+    transition: color 0.15s ease;
+  }
+
+  &:hover {
+    background: var(--paper-sunken);
+    color: var(--ink);
+  }
+
+  &.active {
+    background: var(--green-wash);
+    color: var(--green);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 24%, transparent);
+
+    svg {
+      color: var(--green);
+    }
+  }
+}
+
+.tab-dot {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.settings-content {
+  min-width: 0;
+  min-height: 300px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+  padding: 6px 26px 28px;
+  scrollbar-width: thin;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-sheet);
+
+  :deep(.line) {
+    margin: 14px 0;
+    border-bottom-color: var(--hairline-soft);
+  }
+
+  :deep(.setting-item) {
+    margin: 14px 0;
+    gap: 4px;
+  }
+
+  :deep(.setting-item__label) {
+    min-width: 160px;
+    max-width: 260px;
+    color: var(--ink);
+  }
+
+  :deep(.setting-item__title),
+  :deep(.setting-item__main-title) {
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  :deep(.setting-item__desc) {
+    color: var(--ink-faint);
+    font-size: 12px;
+    line-height: 1.65;
+  }
+
+  :deep(.form-item) {
+    margin-bottom: 12px;
+  }
+
+  :deep(.form-item > label) {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+  }
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-section {
+  padding: 4px 0 16px;
+
+  & + & {
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline-soft);
+  }
+}
+
+.panel-title {
+  margin: 6px 0 4px;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.panel-note {
+  margin: 4px 0 0;
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.65;
+
+  &.is-danger {
+    color: var(--red);
+
+    strong {
+      font-weight: 600;
+    }
+  }
+}
+
+.settings-button-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.settings-danger {
+  margin-top: 4px;
+  padding: 16px !important;
+  border: 1px solid color-mix(in srgb, var(--red) 26%, var(--hairline-soft)) !important;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--red-wash) 40%, var(--paper-raised));
+
+  .panel-title {
+    color: var(--red);
+  }
+
+  :deep(.base-button.info) {
+    color: var(--red);
+    border-color: color-mix(in srgb, var(--red) 32%, var(--hairline));
+
+    &:hover {
+      background: var(--red-wash);
+      border-color: var(--red);
+      color: var(--red);
+    }
+  }
+}
+
+.sync-deprecated-note {
+  margin: 0 0 12px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--hairline-soft));
+  border-radius: var(--radius-md);
+  background: var(--amber-wash);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.sync-status {
+  font-size: 12.5px;
+  line-height: 1.6;
+
+  .is-success {
+    color: var(--green);
+  }
+
+  .is-error {
+    color: var(--red);
+  }
+}
+
+.sync-help-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 14px;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+  line-height: 1.65;
+
+  a {
+    color: var(--green);
+    overflow-wrap: anywhere;
+  }
+}
+
+.sync-form-wrap {
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline-soft);
+}
+
+.sync-disabled-note {
+  margin-top: 10px;
+  color: var(--red);
+  font-size: 12.5px;
+}
+
+.shortcuts-panel {
+  padding-top: 2px;
+}
+
+.shortcut-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 4px 10px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink-faint);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+
+  &__label,
+  &__value {
+    font-weight: 500;
+  }
+}
+
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--hairline-soft);
+}
+
+.shortcut-label {
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.shortcut-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 150px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: right;
+
+  kbd {
+    display: inline-flex;
     align-items: center;
+    min-height: 26px;
+    padding: 2px 8px;
+    border: 1px solid var(--hairline);
+    border-radius: 5px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
+  }
 
-    .tabs {
-      padding: 0.6rem 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.6rem;
+  &:hover kbd {
+    border-color: var(--green);
+    color: var(--green);
+  }
 
-      .tab {
-        @apply cursor-pointer flex items-center relative;
-        border-radius: 0.5rem;
-        @apply w-auto p-1 lg:w-40 lg:p-2;
-        gap: 0.6rem;
-        transition: all 0.5s;
+  .set-key {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
 
-        svg {
-          @apply text-lg shrink-0;
-        }
+    input {
+      width: 128px;
+      height: 32px;
+      padding: 0 8px;
+      border: 1px solid var(--green);
+      border-radius: 5px;
+      outline: none;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+  }
+}
 
-        &:hover {
-          background: var(--color-fourth);
-        }
+.shortcut-capture-hint {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
 
-        &.active {
-          background: var(--color-fourth);
-        }
-      }
+.shortcut-empty {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.about-panel {
+  align-items: flex-start;
+  padding-top: 8px;
+}
+
+.build-info {
+  margin-top: 18px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.history-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 76px));
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--hairline-soft);
+
+  &__title {
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  &__time {
+    color: var(--ink-faint);
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+}
+
+.history-choice-desc {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.history-choice-actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+@media (max-width: 900px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding-top: 14px;
+  }
+
+  .settings-tabs {
+    position: static;
+    flex-direction: row;
+    gap: 4px;
+    padding: 0 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
     }
   }
 
-  .content {
-    .row {
-      min-height: 2.6rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: calc(var(--space) * 5);
+  .settings-tab {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
 
-      .wrapper {
-        height: 2rem;
-        flex: 1;
-        display: flex;
-        justify-content: flex-end;
-        gap: var(--space);
+  .settings-content {
+    max-height: none;
+    overflow-y: visible;
+    min-height: 0;
+    padding: 4px 16px 22px;
+  }
 
-        span {
-          text-align: right;
-          color: gray;
-        }
+  .shortcut-label {
+    font-size: 12.5px;
+  }
 
-        .set-key {
-          align-items: center;
+  .shortcut-value {
+    min-width: 0;
+  }
 
-          input {
-            width: 9rem;
-            box-sizing: border-box;
-            margin-right: 0.6rem;
-            height: 1.8rem;
-            outline: none;
-            font-size: 1rem;
-            border: 1px solid gray;
-            border-radius: 0.2rem;
-            padding: 0 0.3rem;
-            background: var(--color-second);
-            color: var(--color-font-1);
-          }
-        }
-      }
+  .history-dialog {
+    width: 100%;
+    max-height: 58dvh;
+  }
 
-      .main-title {
-        font-size: 1.1rem;
-        font-weight: bold;
-      }
+  .history-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
 
-      .item-title {
-        font-size: 1rem;
-      }
+@media (max-width: 720px) {
+  .settings-title {
+    font-size: 29px;
+  }
 
-      .sub-title {
-        font-size: 0.9rem;
-      }
-    }
-
-    .body {
-      height: 100%;
-      overflow: hidden;
-      display: flex;
+  .settings-content {
+    :deep(.setting-item__main) {
       flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
     }
 
-    .scroll {
-      flex: 1;
-      padding-right: 0.6rem;
-      overflow: auto;
+    :deep(.setting-item__label) {
+      min-width: 0;
+      max-width: 100%;
     }
 
-    .line {
-      border-bottom: 1px solid #c4c3c3;
+    :deep(.setting-item__control) {
+      width: 100%;
+      justify-content: flex-start;
     }
+  }
+
+  .settings-button-row :deep(.base-button) {
+    min-height: 44px;
+  }
+
+  .shortcut-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .shortcut-value {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-tab,
+  .settings-tab svg {
+    transition-duration: 0.01ms;
   }
 }
 </style>

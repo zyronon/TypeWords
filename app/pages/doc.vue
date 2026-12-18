@@ -222,11 +222,6 @@ const categories = ref<Category[]>([
             difficulty: '剧情',
           },
           {
-            name: '破产姐妹',
-            description: '',
-            difficulty: '喜剧',
-          },
-          {
             name: '王冠',
             description: '',
             difficulty: '剧情 / 历史 / 王权 ',
@@ -392,53 +387,50 @@ async function openLink(url: string, name?: string) {
 
 <template>
   <BasePage>
-    <div class="flex flex-col items-center justify-center px-4 py-8">
-      <!-- 页面标题 -->
-      <div class="text-center mb-8">
-        <h1 class="text-4xl font-bold mb-4">{{ $t('resource_sharing') }}</h1>
-        <p class="text-lg text-gray-600 dark:text-gray-300 max-w-3xl mx-auto">
-          以下是整理的一些英语学习资源，希望对大家有所帮助！
-        </p>
-      </div>
+    <div class="doc-page">
+      <header class="doc-head">
+        <span class="doc-eyebrow">TYPEWORDS</span>
+        <h1 class="doc-title">{{ $t('resource_sharing') }}</h1>
+        <p class="doc-intro">{{ $t('doc_intro') }}</p>
+      </header>
 
-      <!-- 分类筛选 -->
-      <div class="card-white flex flex-wrap justify-center gap-2 mb-8 p-4">
-        <BaseButton :type="selectedCategory === 'all' ? 'primary' : 'info'" @click="selectedCategory = 'all'">
+      <nav class="doc-tabs" role="tablist" :aria-label="$t('resource_sharing')">
+        <button
+          type="button"
+          role="tab"
+          class="doc-tab"
+          :class="{ 'is-active': selectedCategory === 'all' }"
+          :aria-selected="selectedCategory === 'all'"
+          @click="selectedCategory = 'all'"
+        >
           {{ $t('all_resources') }}
-        </BaseButton>
-        <BaseButton
+        </button>
+        <button
           v-for="category in categories"
           :key="category.id"
-          :type="selectedCategory === category.id ? 'primary' : 'info'"
+          type="button"
+          role="tab"
+          class="doc-tab"
+          :class="{ 'is-active': selectedCategory === category.id }"
+          :aria-selected="selectedCategory === category.id"
           @click="selectedCategory = category.id"
         >
           {{ category.name }}
-        </BaseButton>
-      </div>
+        </button>
+      </nav>
 
-      <!-- 资源列表 -->
-      <div class="w-full">
-        <div v-for="category in filteredResources" :key="category.id" class="mb-12">
-          <div class="text-center mb-6">
-            <h2 class="text-2xl font-bold mb-2">{{ category.icon }} {{ category.name }}</h2>
-            <p v-if="category.description" class="text-gray-600 dark:text-gray-300">
-              {{ category.description }}
-            </p>
-          </div>
+      <div class="doc-groups">
+        <section v-for="category in filteredResources" :key="category.id" class="doc-group">
+          <header class="doc-group__head">
+            <h2 class="doc-group__title">{{ category.name }}</h2>
+            <p v-if="category.description" class="doc-group__desc">{{ category.description }}</p>
+          </header>
 
-          <!-- 如果有子分类，显示子分类 -->
           <template v-if="category.subcategories">
-            <div v-for="subcategory in category.subcategories" :key="subcategory.name" class="mb-10">
-              <div class="text-center mb-4">
-                <h3 class="text-xl font-semibold mb-2 text-gray-800 dark:text-gray-200">
-                  {{ subcategory.name }}
-                </h3>
-                <p v-if="subcategory.description" class="text-gray-600 dark:text-gray-300">
-                  {{ subcategory.description }}
-                </p>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div v-for="subcategory in category.subcategories" :key="subcategory.name" class="doc-subgroup">
+              <h3 class="doc-subgroup__title">{{ subcategory.name }}</h3>
+              <p v-if="subcategory.description" class="doc-subgroup__desc">{{ subcategory.description }}</p>
+              <div class="doc-grid">
                 <ResourceCard
                   v-for="resource in subcategory.resources"
                   :key="resource.name"
@@ -449,44 +441,294 @@ async function openLink(url: string, name?: string) {
             </div>
           </template>
 
-          <!-- 如果没有子分类，直接显示资源 -->
-          <template v-else>
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              <ResourceCard
-                v-for="resource in category.resources"
-                :key="resource.name"
-                :resource="resource"
-                @openLink="(url: string) => openLink(url, resource.name)"
-              />
-            </div>
-          </template>
-        </div>
+          <div v-else class="doc-grid">
+            <ResourceCard
+              v-for="resource in category.resources"
+              :key="resource.name"
+              :resource="resource"
+              @openLink="(url: string) => openLink(url, resource.name)"
+            />
+          </div>
+        </section>
       </div>
 
-      <!-- 页面底部 -->
-      <div class="mt-12 pt-8 border-t border-gray-200 dark:border-gray-700">
-        <div class="card-white">
-          <div class="text-xl font-bold mb-4">温馨提示</div>
-          <ul class="space-y-2 text-gray-600 dark:text-gray-300">
-            <li>所有资源均来自互联网收集，仅供学习交流使用</li>
-            <li>
-              如果链接失效，请及时<a :href="`https://v.wjx.cn/vm/ev0W7fv.aspx#`" target="_blank">告知</a>，我会尽快更新
-            </li>
-          </ul>
-        </div>
-      </div>
+      <footer class="doc-note">
+        <div class="doc-note__title">{{ $t('doc_notice_title') }}</div>
+        <p>{{ $t('doc_notice_1') }}</p>
+        <p>
+          {{ $t('doc_notice_2') }}
+          <a href="https://v.wjx.cn/vm/ev0W7fv.aspx#" target="_blank" rel="noreferrer">{{ $t('feedback') }}</a>
+        </p>
+      </footer>
     </div>
 
-    <Dialog v-model="showQrDialog" title="手机扫码访问资源">
-      <div class="w-90 p-6 pt-0 flex flex-col items-center">
-        <p class="text-center text-gray-600 text-xl dark:text-gray-300">
-          {{ currentResourceName }}
-        </p>
-        <div class="text-center">
-          <img v-if="qrDataUrl" :src="qrDataUrl" alt="QR Code" class="w-70 rounded-lg shadow-md" />
+    <Dialog v-model="showQrDialog" :title="$t('doc_qr_title')">
+      <div class="qr-dialog">
+        <p class="qr-dialog__name">{{ currentResourceName }}</p>
+        <div v-if="qrDataUrl" class="qr-dialog__code">
+          <img :src="qrDataUrl" :alt="currentResourceName || 'QR Code'" />
         </div>
-        <p class="text-center text-gray-600 text-xl font-bold dark:text-gray-300">请在手机上打开夸克 App 扫码访问</p>
+        <p v-else class="qr-dialog__empty">{{ $t('doc_qr_failed') }}</p>
+        <p class="qr-dialog__hint">{{ $t('doc_qr_hint') }}</p>
       </div>
     </Dialog>
   </BasePage>
 </template>
+
+<style scoped lang="scss">
+.doc-page {
+  color: var(--ink);
+}
+
+.doc-head {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.doc-eyebrow {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+
+.doc-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.doc-intro {
+  margin: 10px 0 0;
+  max-width: 620px;
+  color: var(--ink-soft);
+  font-family: var(--font-serif);
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.doc-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px 24px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--hairline-soft);
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.doc-tab {
+  position: relative;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px;
+    background: transparent;
+  }
+
+  &:hover {
+    color: var(--ink);
+  }
+
+  &.is-active {
+    color: var(--ink);
+    font-weight: 600;
+
+    &::after {
+      background: var(--green);
+    }
+  }
+}
+
+.doc-groups {
+  margin-top: 26px;
+}
+
+.doc-group {
+  & + & {
+    margin-top: 44px;
+    padding-top: 32px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  &__head {
+    margin-bottom: 16px;
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  &__desc {
+    margin: 6px 0 0;
+    color: var(--ink-soft);
+    font-family: var(--font-serif);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+}
+
+.doc-subgroup {
+  & + & {
+    margin-top: 28px;
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  &__desc {
+    margin: 4px 0 0;
+    color: var(--ink-faint);
+    font-size: 12.5px;
+  }
+}
+
+.doc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+  align-items: start;
+}
+
+.doc-note {
+  margin-top: 44px;
+  padding: 18px 20px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  background: var(--paper-raised);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  line-height: 1.75;
+
+  &__title {
+    margin-bottom: 4px;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0 0 4px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  a {
+    color: var(--green);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.qr-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 76px));
+  padding: 4px 0 8px;
+  text-align: center;
+
+  &__name {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  &__code {
+    display: grid;
+    place-items: center;
+    padding: 10px;
+    background: #fff;
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-lg);
+
+    img {
+      display: block;
+      width: 190px;
+      height: 190px;
+    }
+  }
+
+  &__empty,
+  &__hint {
+    margin: 0;
+    color: var(--ink-faint);
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+}
+
+@media (max-width: 960px) {
+  .doc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .doc-title {
+    font-size: 29px;
+  }
+
+  .doc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .doc-group__title {
+    font-size: 21px;
+  }
+
+  .qr-dialog {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-tab {
+    transition-duration: 0.01ms;
+  }
+}
+</style>
