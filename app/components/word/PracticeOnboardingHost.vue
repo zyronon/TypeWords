@@ -64,7 +64,7 @@ watchOnce(
         tour.addStep({
           id: 'step5',
           text: '这里可以练习拼写单词，只需要按下键盘上对应的按键即可，没有输入框！',
-          attachTo: { element: '#word', on: 'bottom' },
+          attachTo: { element: '#word-wrap', on: 'bottom' },
           buttons: [
             {
               text: '关闭',
