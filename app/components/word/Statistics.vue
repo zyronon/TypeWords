@@ -3,7 +3,7 @@ import { useBaseStore } from '@/core/stores/base.ts'
 import { BaseButton, Progress } from '@/base'
 import type { PracticeData } from '@/core/composables/practice-words/practice-word-session.ts'
 import { ShortcutKey } from '@/core/types/enum.ts'
-import { emitter, useEvents } from '@/core/utils/eventBus.ts'
+import { emitter } from '@/core/utils/eventBus.ts'
 import { useSettingStore } from '@/core/stores/setting.ts'
 import { usePracticeStore } from '@/core/stores/practice.ts'
 import dayjs from 'dayjs'
@@ -60,20 +60,6 @@ watch([model, () => props.loading], ([open, loading]) => {
     calcWeekList() // 计算本周学习记录
   }
 })
-
-const close = () => (model.value = false)
-
-useEvents([
-  //特意注释掉，因为在练习界面用快捷键下一组时，需要判断是否在结算界面
-  // [ShortcutKey.NextChapter, close],
-  [ShortcutKey.RepeatChapter, close],
-])
-
-function options(emitType: string) {
-  emitter.emit(emitType)
-  // “再来一组”由练习页成功初始化下一组后关闭；生成空任务时保留结算弹窗。
-  if (emitType !== ShortcutKey.NextChapter) close()
-}
 
 // 计算学习进度百分比
 const studyProgress = $computed(() => {
@@ -193,11 +179,11 @@ const encouragementText = $computed(() => {
             </div>
             <ChannelIcons />
           </div>
-          <!-- Action Buttons -->
+          <!-- 重学和再来一组均由练习页在初始化成功后关闭结算弹窗。 -->
           <div class="summary-actions flex justify-center flex-wrap">
             <BaseButton
               :keyboard="settingStore.shortcutKeyMap[ShortcutKey.RepeatChapter]"
-              @click="options(ShortcutKey.RepeatChapter)"
+              @click="emitter.emit(ShortcutKey.RepeatChapter)"
             >
               <div class="center gap-2">
                 <IconFluentArrowClockwise20Regular />
@@ -206,7 +192,7 @@ const encouragementText = $computed(() => {
             </BaseButton>
             <BaseButton
               :keyboard="settingStore.shortcutKeyMap[ShortcutKey.NextChapter]"
-              @click="options(ShortcutKey.NextChapter)"
+              @click="emitter.emit(ShortcutKey.NextChapter)"
             >
               <div class="center gap-2">
                 <IconFluentPlay20Regular />

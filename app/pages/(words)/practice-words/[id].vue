@@ -453,6 +453,9 @@ function toggleConciseMode() {
 }
 
 async function repeat() {
+  // 重学会回退本组的新词数，只有结算完成后才能执行。
+  if (!isComplete || settling || isIniting.value) return
+
   const previousWord = word
   console.log('重学一遍')
   wordPersistence.clear()
